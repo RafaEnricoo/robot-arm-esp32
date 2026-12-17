@@ -90,7 +90,7 @@ lengkap dengan **visualisasi 3D** yang mengikuti posisi servo asli.
 ## 🏗️ Arsitektur
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph PC["💻 Laptop"]
         B["🌐 Browser<br/>web 3D (three.js)"]
         J["🐍 jembatan.py / server_win.py<br/>HTTP :8080"]
@@ -115,7 +115,6 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-    direction LR
     [*] --> Siaga: Play
     Siaga --> Menunggu: lengan di step 1
     Menunggu --> Mendekat: IR mendeteksi kotak
