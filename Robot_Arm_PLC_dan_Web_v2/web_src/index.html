@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<title>Arm Studio</title>
+<style>
+:root{
+  --paper:#f3efe6; --card:#fffdf8; --ink:#1d2127; --ink2:#4a5059; --mute:#8a8f96;
+  --line:#e4ded0; --line2:#d3ccba; --well:#ece7db;
+  --org:#e8590c; --org2:#ff8a3d; --orgbg:#fde8da;
+  --ok:#0f8a6c; --okbg:#d9f2ea; --warn:#c88a04; --warnbg:#fbf0cf; --bad:#d6312f; --badbg:#fbe0de;
+  --r:14px; --mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--paper);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  display:grid;grid-template-columns:84px minmax(0,1fr);height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select{font:inherit;color:inherit}
+
+/* ---------- rail navigasi ---------- */
+.rail{background:var(--ink);color:#e9e4d8;display:flex;flex-direction:column;align-items:center;padding:16px 0 18px;gap:6px}
+.logo{width:44px;height:44px;border-radius:12px;background:var(--org);display:grid;place-items:center;margin-bottom:14px}
+.logo svg{width:26px;height:26px}
+.nav{display:flex;flex-direction:column;gap:4px;width:100%;padding:0 10px}
+.nav button{background:none;border:0;border-radius:12px;padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  color:#a8a293;font-size:11px;letter-spacing:.02em}
+.nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav button:hover{color:#fff;background:#ffffff0d}
+.nav button.on{color:#fff;background:#ffffff17;box-shadow:inset 3px 0 0 var(--org)}
+.rail .sp{flex:1}
+.estop{width:62px;height:62px;border-radius:50%;border:4px solid #f6c344;background:radial-gradient(circle at 35% 30%,#ff6b5e,#c41d1a 70%);
+  color:#fff;font-weight:800;font-size:10.5px;letter-spacing:0;white-space:nowrap;padding:0;box-shadow:0 4px 0 #7d1110,0 8px 18px #0006;transition:transform .08s}
+.estop:active{transform:translateY(3px);box-shadow:0 1px 0 #7d1110}
+
+/* ---------- area utama ---------- */
+.main{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.top h1 small{display:block;font-size:12px;font-weight:500;color:var(--mute);letter-spacing:0}
+.lamps{display:flex;gap:6px;margin-left:auto}
+.lamp{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--line2);background:var(--card);font-size:12px;font-weight:600;color:var(--mute)}
+.lamp i{width:9px;height:9px;border-radius:50%;background:var(--line2)}
+.lamp.on.man{color:var(--ink)} .lamp.on.man i{background:var(--ink)}
+.lamp.on.auto{color:var(--ok);border-color:#9fd9c6;background:var(--okbg)} .lamp.on.auto i{background:var(--ok);box-shadow:0 0 0 3px #0f8a6c33}
+.lamp.on.stop{color:var(--bad);border-color:#efa9a6;background:var(--badbg)} .lamp.on.stop i{background:var(--bad);animation:blink .8s infinite}
+@keyframes blink{50%{opacity:.25}}
+.conn{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);padding-left:14px;border-left:1px solid var(--line)}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.conn.ok i{background:var(--ok)} .conn.err i{background:var(--bad)} .conn.err{color:var(--bad)}
+
+.work{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:18px;padding:18px 22px 22px;min-height:0}
+.left{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px;min-height:0;min-width:0}
+
+/* viewport 3D */
+.stage{position:relative;border-radius:var(--r);overflow:hidden;min-height:0;border:1px solid var(--line);
+  background:linear-gradient(180deg,#fbf9f4 0%,#ece7dc 100%)}
+#view{position:absolute;inset:0}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center;padding:20px}
+.vtools{position:absolute;left:14px;top:14px;display:flex;gap:6px;flex-wrap:wrap}
+.vtools button,.vzoom button{background:#fffdf8e6;border:1px solid var(--line2);border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;color:var(--ink2);backdrop-filter:blur(6px)}
+.vtools button:hover,.vzoom button:hover{color:var(--org);border-color:var(--org)}
+.vtools button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.vzoom{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px}
+.vzoom button{width:34px;height:34px;padding:0;font-size:17px}
+.tag3d{position:absolute;left:14px;bottom:12px;display:flex;gap:12px;font-size:12px;color:var(--ink2)}
+.tag3d span{display:flex;align-items:center;gap:6px}
+.tag3d i{width:12px;height:12px;border-radius:3px;background:var(--org)} .tag3d i.g{background:#e8590c40;border:1px dashed var(--org)}
+.notice{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--bad);color:#fff;font-weight:600;font-size:12.5px;padding:7px 14px;border-radius:999px;display:none;white-space:nowrap;max-width:calc(100% - 200px);overflow:hidden;text-overflow:ellipsis}
+.notice.show{display:block}
+
+/* drawer pengaturan 3D */
+#vset{position:absolute;right:58px;top:14px;bottom:14px;width:300px;overflow:auto;display:none;background:var(--card);border:1px solid var(--line2);
+  border-radius:12px;padding:14px 16px;box-shadow:0 12px 30px #3a301a22;font-size:12.5px;scrollbar-width:thin}
+#vset.show{display:block}
+#vset h3{margin:0 0 4px;font-size:14px} #vset h4{margin:14px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--org)}
+#vset p{margin:0 0 8px;color:var(--ink2)}
+#vset .jt{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+#vset .hd{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:4px}
+#vset .sl{display:grid;grid-template-columns:86px 1fr 52px;align-items:center;gap:6px;margin:3px 0}
+#vset .sl span{color:var(--ink2)} #vset .sl b{font:600 11.5px var(--mono);text-align:right}
+#vset .ck{display:flex;align-items:center;gap:6px;color:var(--ink2);font-weight:500;margin:4px 0}
+#vset .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+#vset .btns button{border:1px solid var(--line2);background:var(--well);border-radius:8px;padding:6px 9px;font-size:12px}
+#vset input[type=range]{accent-color:var(--org)}
+
+/* telemetri */
+.telem{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.25fr);gap:10px}
+.gauge{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 10px 8px;display:flex;align-items:center;gap:8px;min-width:0}
+.gauge svg{width:52px;height:38px;flex:none}
+.gauge .trk{stroke:var(--well);stroke-width:7;fill:none;stroke-linecap:round}
+.gauge .lim{stroke:#e8590c2e;stroke-width:7;fill:none}
+.gauge .val{stroke:var(--org);stroke-width:7;fill:none;stroke-linecap:round;transition:stroke-dashoffset .25s}
+.gauge .tgt{fill:var(--ink)}
+.gauge b{display:block;font:700 20px var(--mono);letter-spacing:-.02em;line-height:1.15}
+.gauge span,.gauge small{display:block;font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge span{font-weight:600;color:var(--ink2)} .gauge small{font:11px var(--mono)}
+.plant{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;align-content:center;min-width:0}
+.plant div{min-width:0;font-size:11px;color:var(--mute)}
+.plant b,.plant .pill{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-size:12.5px;font-weight:700}
+.plant .pill{color:var(--ink2);font-size:11.5px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--well);color:var(--ink2)}
+.pill.ok{background:var(--okbg);color:var(--ok)} .pill.hot{background:var(--orgbg);color:var(--org)}
+
+/* panel kanan */
+.side{background:var(--card);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.page{display:none;flex:1;min-height:0;overflow:auto;padding:20px 20px 26px;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.page.on{display:block}
+.ph{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.ph h2{margin:0;font-size:17px}
+.ph small{color:var(--mute);font-size:12px}
+.lead{margin:0 0 16px;color:var(--ink2);font-size:13px}
+.lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 0 10px}
+.lock{display:none;background:var(--warnbg);color:#7a5600;border-radius:10px;padding:9px 12px;font-size:12.5px;margin-bottom:12px}
+
+/* kartu sendi */
+.jc{border:1px solid var(--line);border-radius:12px;padding:12px 14px 10px;margin-bottom:10px;background:#fff}
+.jc .row{display:flex;align-items:center;gap:10px}
+.jc .nm{flex:1;min-width:0}
+.jc .nm b{display:block;font-size:14px}
+.jc .nm span{font-size:11.5px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jc .big{font:700 26px var(--mono);letter-spacing:-.03em;min-width:64px;text-align:right}
+.jc .big i{font-style:normal;font-size:15px;color:var(--mute)}
+.jog{display:flex;gap:4px}
+.jog button{width:32px;height:30px;border-radius:8px;border:1px solid var(--line2);background:var(--paper);font:600 12px var(--mono)}
+.jog button:hover:not(:disabled){border-color:var(--org);color:var(--org)}
+.jc input[type=range]{width:100%;margin:10px 0 2px}
+.jc .rng{display:flex;justify-content:space-between;font:11px var(--mono);color:var(--mute)}
+input[type=range]{accent-color:var(--org);height:22px}
+.kv{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;margin:8px 0}
+.kv label{color:var(--ink2);font-size:13px}
+.kv output{font:700 14px var(--mono)}
+.kv input[type=range]{grid-column:1/-1;width:100%}
+
+.btn{border:1px solid var(--line2);background:#fff;border-radius:10px;padding:9px 14px;font-weight:600;font-size:13px}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn.pri{background:var(--org);border-color:var(--org);color:#fff}
+.btn.pri:hover:not(:disabled){background:#cf4d08}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:8px}
+.btn.big{padding:14px 10px;font-size:15px;border-radius:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tog{display:grid;grid-template-columns:1fr 1fr;background:var(--well);border-radius:11px;padding:4px;gap:4px}
+.tog button{border:0;background:none;border-radius:8px;padding:8px;font-weight:600;color:var(--ink2)}
+.tog button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #3a301a26}
+.tog button.on.go{color:var(--ok)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--ink2)}
+.field input,.field select{border:1px solid var(--line2);background:#fff;border-radius:9px;padding:8px 10px;width:100%}
+.field input:focus,.field select:focus{outline:2px solid #e8590c55;border-color:var(--org)}
+.switch{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+.switch input{appearance:none;width:40px;height:23px;border-radius:999px;background:var(--line2);position:relative;flex:none;cursor:pointer;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px #0003}
+.switch input:checked{background:var(--ok)} .switch input:checked::after{left:20px}
+.switch b{display:block;font-size:13.5px} .switch span{font-size:12px;color:var(--mute)}
+
+/* program: timeline step */
+.pset{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.tl{position:relative;margin-top:6px}
+.tl::before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.st{position:relative;display:grid;grid-template-columns:32px 1fr;gap:10px;margin-bottom:8px}
+.st .no{width:32px;height:32px;border-radius:50%;background:var(--paper);border:2px solid var(--line2);display:grid;place-items:center;font:700 12px var(--mono);z-index:1}
+.st .bd{border:1px solid var(--line);border-radius:11px;padding:8px 10px;background:#fff}
+.st .hdr{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12px;color:var(--mute)}
+.st .hdr .sp{flex:1}
+.st .vals{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.st .vals label{display:flex;flex-direction:column;font-size:10.5px;color:var(--mute);gap:2px}
+.st .vals input{width:100%;border:1px solid var(--line);border-radius:7px;padding:5px 6px;font:600 13px var(--mono);background:var(--paper)}
+.st.idle{display:none}
+.st.siaga .no{background:var(--ink);border-color:var(--ink);color:#fff}
+.st.run .no{background:var(--org);border-color:var(--org);color:#fff;box-shadow:0 0 0 5px #e8590c30}
+.st.run .bd{border-color:var(--org)}
+.chip{font-size:10.5px;font-weight:800;letter-spacing:.06em;padding:1px 7px;border-radius:999px;background:var(--ink);color:#fff}
+.chip.run{background:var(--org)}
+.addrow{display:flex;gap:8px;margin-top:4px;padding-left:42px}
+
+/* otomatis */
+.bigctl{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:14px}
+.flow{display:flex;flex-direction:column;gap:0;margin:6px 0 4px}
+.fs{display:flex;align-items:center;gap:12px;padding:7px 0;color:var(--mute);font-size:13px;position:relative}
+.fs i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line2);background:var(--card);flex:none;z-index:1}
+.fs:not(:last-child)::after{content:"";position:absolute;left:6px;top:24px;height:calc(100% - 14px);width:2px;background:var(--line)}
+.fs.done{color:var(--ink2)} .fs.done i{background:var(--line2)}
+.fs.now{color:var(--ink);font-weight:700} .fs.now i{border-color:var(--org);background:var(--org);box-shadow:0 0 0 4px #e8590c33}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
+.kpi span{display:block;font-size:11.5px;color:var(--mute)}
+.kpi b{font:700 24px var(--mono)}
+.fault{display:none;background:var(--badbg);color:#8f1b19;border:1px solid #efa9a6;border-radius:12px;padding:11px 13px;font-size:13px;margin-bottom:12px}
+.fault b{display:block;margin-bottom:2px}
+.note{font-size:12px;color:var(--mute);margin-top:10px}
+
+/* log */
+.log{background:var(--ink);color:#d8d3c6;border-radius:12px;height:280px;overflow:auto;font:12px/1.55 var(--mono);padding:10px 12px}
+.log .ok{color:#7ee2bf} .log .err{color:#ff9c95}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl td{padding:7px 0;border-bottom:1px solid var(--line)} .tbl td:last-child{text-align:right;font:600 13px var(--mono)}
+
+/* ---------- layar kecil ---------- */
+@media (max-width:1100px){ .work{grid-template-columns:minmax(0,1fr) 360px} .telem{grid-template-columns:repeat(4,minmax(0,1fr))} .plant{grid-column:1/-1} }
+@media (max-width:820px){
+  body{display:block;height:auto;overflow:visible;padding-bottom:74px}
+  .rail{position:fixed;left:0;right:0;bottom:0;z-index:20;flex-direction:row;height:68px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:0}
+  .logo,.rail .sp{display:none}
+  .nav{flex-direction:row;padding:0;flex:1}
+  .nav button{flex:1;padding:6px 0}
+  .nav button.on{box-shadow:inset 0 3px 0 var(--org)}
+  .estop{width:54px;height:54px;font-size:10px;margin:0 4px;position:relative;top:-14px;flex:none}
+  .main{display:block}
+  .top{padding:12px 16px;flex-wrap:wrap;gap:10px}
+  .lamps{margin-left:0;order:3;width:100%}
+  .lamp{flex:1;justify-content:center;padding:5px 6px}
+  .conn{margin-left:auto;border:0;padding:0}
+  .work{display:block;padding:12px 16px}
+  .stage{height:46vh;min-height:280px}
+  .telem{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+  .side{overflow:visible}
+  .page{overflow:visible;padding:18px 16px 24px}
+  #vset{left:10px;right:52px;width:auto}
+  .notice{max-width:calc(100% - 120px)}
+}
+</style>
+</head>
+<body>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+
+<nav class="rail" aria-label="Menu">
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h8M9 20v-4l5-7"/><circle cx="14" cy="9" r="1.6"/><path d="M14 9l5 3M19 12l1 3M19 12l2-1"/></svg></div>
+  <div class="nav">
+    <button data-page="kendali" class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>Kendali</button>
+    <button data-page="program"><svg viewBox="0 0 24 24"><path d="M5 6h3M5 12h3M5 18h3M11 6h8M11 12h8M11 18h8"/></svg>Program</button>
+    <button data-page="otomatis"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>Otomatis</button>
+    <button data-page="log"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Log</button>
+  </div>
+  <div class="sp"></div>
+  <button class="estop" onclick="pulse(3,'E-STOP ditekan')" title="Hentikan semua gerakan">E-STOP</button>
+</nav>
+
+<div class="main">
+  <header class="top">
+    <h1>Arm Studio<small>Robot Arm &amp; Conveyor &middot; ESP32</small></h1>
+    <div class="lamps" aria-label="Mode">
+      <div class="lamp man" id="lMan"><i></i>Manual</div>
+      <div class="lamp auto" id="lAuto"><i></i>Otomatis</div>
+      <div class="lamp stop" id="lStop"><i></i>E-Stop</div>
+    </div>
+    <div class="conn" id="conn"><i></i><span id="connTxt">Menghubungkan...</span></div>
+  </header>
+
+  <div class="work">
+    <section class="left">
+      <div class="stage">
+        <div id="view"><div class="loading" id="loading">Memuat tampilan 3D...</div></div>
+        <div class="vtools">
+          <button onclick="setView('iso')">3D</button><button onclick="setView('front')">Depan</button>
+          <button onclick="setView('side')">Samping</button><button onclick="setView('top')">Atas</button>
+        </div>
+        <div class="vzoom">
+          <button onclick="zoomView(1)" title="Perbesar" aria-label="Perbesar">+</button>
+          <button onclick="zoomView(-1)" title="Perkecil" aria-label="Perkecil">&minus;</button>
+          <button id="vsetBtn" onclick="toggleSet()" title="Pengaturan 3D" aria-label="Pengaturan 3D">&#9881;</button>
+        </div>
+        <div id="vset"></div>
+        <div class="notice" id="notice"></div>
+        <div class="tag3d"><span><i></i>Aktual</span><span><i class="g"></i>Target</span></div>
+      </div>
+      <div class="telem" id="telem"></div>
+    </section>
+
+    <aside class="side">
+      <!-- KENDALI -->
+      <section class="page on" id="pg-kendali">
+        <div class="ph"><h2>Kendali Manual</h2><small>geser atau ketuk &plusmn;</small></div>
+        <p class="lead">Gerakkan tiap sendi. Batas sudut mengikuti pengaturan di sketch, jadi servo tidak bisa diperintah keluar dari rentang aman.</p>
+        <div class="lock" id="lockMan">Kendali manual terkunci selama mode Otomatis atau E-Stop.</div>
+        <div id="joints"></div>
+        <div class="kv"><label for="sSpeed">Kecepatan servo</label><output id="vSpeed">-</output><input type="range" id="sSpeed" min="5" max="240" value="45"></div>
+        <div class="grid2" style="margin-top:10px">
+          <button class="btn" id="bHome" onclick="pulse(0,'Home')">Ke posisi Home</button>
+          <button class="btn" id="bSnap" onclick="snapToStep()">Simpan ke step baru</button>
+        </div>
+        <div class="lbl">Conveyor</div>
+        <div class="tog" id="convTog"><button data-v="0" onclick="setConv(0)">Berhenti</button><button data-v="1" class="go" onclick="setConv(1)">Jalan</button></div>
+        <div class="kv"><label for="sCSpd">Kecepatan conveyor</label><output id="vCSpd">-</output><input type="range" id="sCSpd" min="10" max="100" value="50"></div>
+      </section>
+
+      <!-- PROGRAM -->
+      <section class="page" id="pg-program">
+        <div class="ph"><h2>Program Teach</h2><small id="progInfo">-</small></div>
+        <p class="lead">Atur pose di menu Kendali, lalu tekan <b>Rekam</b> pada step. Step 1 adalah posisi siaga saat mode sensor.</p>
+        <div class="pset">
+          <div class="field"><label for="fCount">Jumlah step</label><select id="fCount"></select></div>
+          <div class="field"><label for="fWait">Jeda/step (ms)</label><input type="number" id="fWait" min="0" max="30000" step="50"></div>
+          <div class="field"><label for="fSpeed">Kecepatan (&deg;/s)</label><input type="number" id="fSpeed" min="5" max="240"></div>
+        </div>
+        <div class="lbl">Urutan gerak</div>
+        <div class="tl" id="steps"></div>
+        <div class="addrow">
+          <button class="btn sm pri" id="bAdd" onclick="snapToStep()">+ Tambah step dari pose sekarang</button>
+          <button class="btn sm" id="bDel" onclick="dropStep()">Hapus step terakhir</button>
+        </div>
+      </section>
+
+      <!-- OTOMATIS -->
+      <section class="page" id="pg-otomatis">
+        <div class="ph"><h2>Mode Otomatis</h2><small id="autoInfo">-</small></div>
+        <p class="lead">Jalankan program yang sudah direkam. Dengan sensor IR, robot menunggu kotak lalu memindahkannya terus-menerus.</p>
+        <div class="fault" id="faultBox"></div>
+        <div class="bigctl">
+          <button class="btn big pri" id="bPlay" onclick="pulse(1,'Play')">&#9654;&nbsp; Mulai</button>
+          <button class="btn big dark" onclick="pulse(2,'Stop')">&#9632;&nbsp; Stop</button>
+        </div>
+        <button class="btn" id="bReset" style="width:100%;margin:-4px 0 14px;display:none" onclick="pulse(4,'Reset')">Reset E-Stop / peringatan</button>
+        <label class="switch"><input type="checkbox" id="fSensor"><div><b>Pakai sensor IR</b><span>Kotak terdeteksi &rarr; conveyor berhenti &rarr; ambil &amp; pindahkan</span></div></label>
+        <div id="sensorPart">
+          <div class="kpi" style="margin-top:12px">
+            <div><span>Kotak dipindah</span><b id="kBox">0</b></div>
+            <div><span>Sensor</span><b id="kIr" style="font-size:16px">-</b></div>
+            <div><span>Coba ulang</span><b id="kRetry">0</b></div>
+          </div>
+          <div class="lbl">Alur</div>
+          <div class="flow" id="flow"></div>
+          <div class="lbl">Pengaturan sensor</div>
+          <div class="grid3">
+            <div class="field"><label for="fIrDelay">Jeda deteksi (ms)</label><input type="number" id="fIrDelay" min="0" max="5000" step="50"></div>
+            <div class="field"><label for="fRetry">Coba ulang</label><input type="number" id="fRetry" min="0" max="5"></div>
+            <div class="field"><label for="fArrive">Tunggu kotak (s)</label><input type="number" id="fArrive" min="0" max="600"></div>
+          </div>
+          <p class="note">Jeda deteksi: conveyor tetap jalan sebentar setelah kotak terlihat. Tunggu kotak 0 = tanpa batas waktu.</p>
+        </div>
+        <div id="plainPart">
+          <div class="kpi" style="margin-top:12px;grid-template-columns:1fr 1fr">
+            <div><span>Step aktif</span><b id="kStep">-</b></div>
+            <div><span>Siklus</span><b id="kCyc">0</b></div>
+          </div>
+          <label class="switch" style="margin-top:10px"><input type="checkbox" id="fLoop"><div><b>Ulangi terus (loop)</b><span>Mati = program berhenti setelah satu putaran</span></div></label>
+          <label class="switch" style="margin-top:8px"><input type="checkbox" id="fAutoConv"><div><b>Conveyor jalan saat otomatis</b><span>Tanpa sensor, conveyor hanya mengikuti pilihan ini</span></div></label>
+        </div>
+      </section>
+
+      <!-- LOG -->
+      <section class="page" id="pg-log">
+        <div class="ph"><h2>Status &amp; Log</h2><small id="lat">-</small></div>
+        <table class="tbl">
+          <tr><td>Mode</td><td id="tMode">-</td></tr>
+          <tr><td>Fase</td><td id="tPhase">-</td></tr>
+          <tr><td>Step</td><td id="tStep">-</td></tr>
+          <tr><td>Conveyor</td><td id="tConv">-</td></tr>
+          <tr><td>Sensor IR</td><td id="tIr">-</td></tr>
+          <tr><td>Kotak dipindah</td><td id="tBox">-</td></tr>
+          <tr><td>Polling</td><td id="tPoll">0</td></tr>
+        </table>
+        <div class="lbl">Riwayat kejadian</div>
+        <div class="log" id="log"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+// ===================== DATA & KONEKSI =====================
+const JOINTS = [
+  { name:'Base',        hint:'putar kiri-kanan' },
+  { name:'Lengan Atas', hint:'naik-turun lengan' },
+  { name:'Siku',        hint:'tekuk lengan bawah' },
+  { name:'Gripper',     hint:'buka-tutup capit' },
+];
+const HR = {cmd:32, speed:36, conv:37, count:38, wait:39, autoSpeed:40, autoConv:41, convSpd:47, sensor:48, irDelay:49, arrive:50, retry:51};
+const PHASES = ['-','Ke posisi siaga','Menunggu kotak','Kotak mendekat','Conveyor berhenti','Mengambil & memindah','Memeriksa sensor','Kembali ke siaga'];
+const FLOW = [1,2,3,4,5,6,7];
+const FAULTS = {1:['Gagal mengambil','Kotak masih terdeteksi sensor setelah beberapa percobaan. Periksa posisi kotak dan gripper, lalu tekan Mulai.'],
+  2:['Kotak tidak datang','Batas waktu menunggu habis. Periksa conveyor dan kotak.'],
+  3:['Program kurang','Mode sensor butuh minimal 2 step: step 1 siaga, step 2 dan seterusnya gerakan ambil-pindah.']};
+const N_STEPS = 20;
+const poseAddr = k => k < 6 ? 8 + 4*k : (k === 6 ? 43 : 64 + 4*(k-7));
+window.ARM = {cur:[90,160,45,90], tgt:[90,160,45,90], conv:0, ir:0};
+let LIM = [[0,180],[0,180],[0,180],[0,180]];
+const $ = id => document.getElementById(id);
+let S = null, lastEdit = {};
+function log(msg, cls=''){ const d=document.createElement('div'); d.className=cls;
+  d.textContent=new Date().toLocaleTimeString()+'  '+msg; const L=$('log'); L.prepend(d); while(L.children.length>150) L.lastChild.remove(); }
+async function post(url, body){
+  try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+       const j=await r.json(); if(!j.ok) log(j.error,'err'); return j.ok; }
+  catch(e){ log('ESP32 tidak terjangkau','err'); return false; }
+}
+function pulse(coil, label){ post('/api/coil',{coil,value:true}).then(ok=>ok&&log(label,'ok')); }
+const pend = {}, busy = {};
+function writeReg(addr, value){
+  lastEdit[addr] = Date.now(); pend[addr] = value;
+  if (busy[addr]) return;
+  (async function run(){ busy[addr]=true;
+    while (pend[addr] !== undefined){ const v=pend[addr]; delete pend[addr]; await post('/api/regs',{addr,values:[v]}); }
+    busy[addr]=false; })();
+}
+function writeRegs(addr, values){ values.forEach((_,i)=>lastEdit[addr+i]=Date.now()); return post('/api/regs',{addr,values}); }
+const fresh = addr => Date.now() - (lastEdit[addr]||0) > 1500;
+const clampJ = (i,v) => Math.max(LIM[i][0], Math.min(LIM[i][1], Math.round(v)));
+
+// ===================== NAVIGASI =====================
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id==='pg-'+b.dataset.page));
+  try{ localStorage.setItem('armstudio-page', b.dataset.page); }catch(e){}
+});
+try{ const pg=localStorage.getItem('armstudio-page'); if(pg) document.querySelector(`.nav button[data-page="${pg}"]`)?.click(); }catch(e){}
+
+// ===================== TELEMETRI (gauge) =====================
+const ARC = 'M8 40 A26 26 0 0 1 60 40', ARCLEN = Math.PI*26;
+$('telem').innerHTML = JOINTS.map((j,i)=>`
+  <div class="gauge"><svg viewBox="0 0 68 46" aria-hidden="true">
+    <path class="trk" d="${ARC}"/><path class="lim" id="gl${i}" d="${ARC}"/>
+    <path class="val" id="gv${i}" d="${ARC}" stroke-dasharray="${ARCLEN}" stroke-dashoffset="${ARCLEN}"/>
+    <circle class="tgt" id="gt${i}" r="3" cx="34" cy="14"/></svg>
+    <div style="min-width:0"><span>${j.name}</span><b id="ga${i}">-&deg;</b><small id="gtx${i}">-</small></div>
+  </div>`).join('') + `
+  <div class="plant">
+    <div>Conveyor<b id="pConv">-</b></div><div>Sensor IR<span class="pill" id="pIr">-</span></div>
+    <div>Fase<b id="pPhase">-</b></div><div>Kotak dipindah<b id="pBox">0</b></div>
+  </div>`;
+function arcPt(f){ const a=Math.PI*(1-f); return [34+26*Math.cos(a), 40-26*Math.sin(a)]; }
+function setGauge(i, act, tgt){
+  const f=v=>Math.max(0,Math.min(1,v/180));
+  $('gv'+i).style.strokeDashoffset = ARCLEN*(1-f(act));
+  const [x,y]=arcPt(f(tgt)); $('gt'+i).setAttribute('cx',x.toFixed(1)); $('gt'+i).setAttribute('cy',y.toFixed(1));
+  $('ga'+i).innerHTML = act+'&deg;'; $('gtx'+i).textContent = '→ '+tgt+'°';
+}
+function drawLimits(){
+  LIM.forEach(([a,b],i)=>{ const el=$('gl'+i); el.setAttribute('stroke-dasharray',`0 ${ARCLEN*a/180} ${ARCLEN*(b-a)/180} ${ARCLEN}`); });
+}
+
+// ===================== KENDALI =====================
+$('joints').innerHTML = JOINTS.map((j,i)=>`
+  <div class="jc">
+    <div class="row">
+      <div class="nm"><b>${j.name}</b><span id="jp${i}">${j.hint}</span></div>
+      <div class="jog"><button data-j="${i}" data-d="-5">-5</button><button data-j="${i}" data-d="-1">-1</button><button data-j="${i}" data-d="1">+1</button><button data-j="${i}" data-d="5">+5</button></div>
+      <div class="big"><span id="jv${i}">-</span><i>&deg;</i></div>
+    </div>
+    <input type="range" id="js${i}" min="0" max="180" value="90" aria-label="${j.name}">
+    <div class="rng"><span>min <b id="jmin${i}">0</b></span><span id="jact${i}">aktual -</span><span>maks <b id="jmax${i}">180</b></span></div>
+  </div>`).join('');
+function setJoint(i, v){ v = clampJ(i, v); $('js'+i).value = v; $('jv'+i).textContent = v; ARM.tgt[i] = v; writeReg(HR.cmd+i, v); }
+JOINTS.forEach((_,i)=>$('js'+i).addEventListener('input',e=>setJoint(i,+e.target.value)));
+document.querySelectorAll('.jog button').forEach(b=>b.onclick=()=>{ const i=+b.dataset.j; setJoint(i, +$('js'+i).value + (+b.dataset.d)); });
+$('sSpeed').addEventListener('input',e=>{ $('vSpeed').textContent=e.target.value+' °/s'; writeReg(HR.speed,+e.target.value); });
+$('sCSpd').addEventListener('input',e=>{ $('vCSpd').textContent=e.target.value+' %'; writeReg(HR.convSpd,+e.target.value); });
+function markTog(id, v){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on', (+b.dataset.v!==0)===(v!==0))); }
+function setConv(v){ markTog('convTog', v); writeReg(HR.conv, v); log('Conveyor '+(v?'jalan':'berhenti'),'ok'); }
+function applyLimits(){
+  JOINTS.forEach((_,i)=>{ const s=$('js'+i); s.min=LIM[i][0]; s.max=LIM[i][1];
+    $('jmin'+i).textContent=LIM[i][0]+'°'; $('jmax'+i).textContent=LIM[i][1]+'°';  });
+  document.querySelectorAll('.st .vals input').forEach(el=>{ const i=+el.dataset.j; el.min=LIM[i][0]; el.max=LIM[i][1]; });
+  drawLimits();
+}
+
+// ===================== PROGRAM =====================
+$('fCount').innerHTML = [...Array(N_STEPS+1).keys()].map(n=>`<option value="${n}">${n} step</option>`).join('');
+$('fCount').onchange = e => writeReg(HR.count, +e.target.value);
+$('fWait').onchange  = e => writeReg(HR.wait, Math.max(0, Math.min(30000, +e.target.value)));
+$('fSpeed').onchange = e => writeReg(HR.autoSpeed, Math.max(5, Math.min(240, +e.target.value)));
+$('steps').innerHTML = [...Array(N_STEPS).keys()].map(k=>`
+  <div class="st idle" id="st${k}">
+    <div class="no">${k+1}</div>
+    <div class="bd">
+      <div class="hdr"><span id="stTag${k}"></span><span class="sp"></span>
+        <button class="btn sm" onclick="recordStep(${k})" title="Isi step ini dengan pose kendali sekarang">Rekam</button>
+        <button class="btn sm" onclick="tryStep(${k})" title="Gerakkan robot ke pose step ini">Coba</button></div>
+      <div class="vals">${JOINTS.map((j,i)=>`<label>${j.name}<input type="number" inputmode="numeric" data-j="${i}" id="p${k}_${i}"
+        onchange="this.value=clampJ(${i},+this.value);writeReg(${poseAddr(k)+i},+this.value)"></label>`).join('')}</div>
+    </div>
+  </div>`).join('');
+const curPose = () => JOINTS.map((_,i)=>+$('js'+i).value);
+async function recordStep(k){
+  const pose = curPose();
+  if (await writeRegs(poseAddr(k), pose)) {
+    log(`Step ${k+1} direkam: ${pose.join(', ')}`,'ok');
+    if (S && S.stepCount < k+1) writeReg(HR.count, k+1);
+  }
+}
+function snapToStep(){
+  const n = S ? S.stepCount : 0;
+  if (n >= N_STEPS) return log('Maksimal '+N_STEPS+' step','err');
+  recordStep(n);
+}
+function dropStep(){ if (S && S.stepCount>0) { writeReg(HR.count, S.stepCount-1); log('Step '+S.stepCount+' dihapus dari program','ok'); } }
+function tryStep(k){
+  if (!S || S.mode!==0) return log('Coba step hanya bisa di mode Manual','err');
+  const pose = JOINTS.map((_,i)=>clampJ(i, +$(`p${k}_${i}`).value));
+  pose.forEach((v,i)=>{ $('js'+i).value=v; $('jv'+i).textContent=v; });
+  writeRegs(HR.cmd, pose).then(ok=>ok&&log(`Menuju pose step ${k+1}`,'ok'));
+}
+
+// ===================== OTOMATIS =====================
+$('flow').innerHTML = FLOW.map(p=>`<div class="fs" id="fl${p}"><i></i>${PHASES[p]}</div>`).join('');
+$('fSensor').onchange = e => { writeReg(HR.sensor, e.target.checked?1:0); log('Sensor IR '+(e.target.checked?'dipakai':'tidak dipakai'),'ok'); };
+$('fLoop').onchange = e => post('/api/coil',{coil:5,value:e.target.checked});
+$('fAutoConv').onchange = e => writeReg(HR.autoConv, e.target.checked?1:0);
+$('fIrDelay').onchange = e => writeReg(HR.irDelay, Math.max(0, Math.min(5000, +e.target.value)));
+$('fRetry').onchange   = e => writeReg(HR.retry, Math.max(0, Math.min(5, +e.target.value)));
+$('fArrive').onchange  = e => writeReg(HR.arrive, Math.max(0, Math.min(600, +e.target.value)));
+
+// ===================== POLLING =====================
+let polls = 0, prevMode = -1, online = null, prevFault = 0, prevBoxes = -1, limKey = '';
+async function poll(){
+  const t0 = performance.now();
+  try{
+    const j = await (await fetch('/api/state')).json();
+    setOnline(j.ok, j.error);
+    if (j.ok){ S = j; render(performance.now()-t0); }
+  }catch(e){ setOnline(false,'ESP32 tidak terjangkau'); }
+  setTimeout(poll, 250);
+}
+function setOnline(ok, err){
+  $('notice').textContent = ok ? '' : (err || 'Terputus dari ESP32');
+  if (ok === online) return; online = ok;
+  $('conn').className = 'conn '+(ok?'ok':'err');
+  $('connTxt').textContent = ok ? 'Terhubung' : 'Terputus';
+  $('notice').classList.toggle('show', !ok);
+  log(ok?'Terhubung ke ESP32':(err||'Terputus'), ok?'ok':'err');
+}
+const setIf = (addr, id, v) => { if (fresh(addr) && document.activeElement!==$(id)) $(id).value = v; };
+function render(lat){
+  if (S.lim){ const k=JSON.stringify(S.lim); if (k!==limKey){ limKey=k; LIM=S.lim; applyLimits(); } }
+  JOINTS.forEach((j,i)=>{ $('jp'+i).textContent = S.pins ? j.hint+' \u00b7 pin GPIO '+S.pins[i] : 'sketch lama \u2014 upload ulang sketch terbaru'; });
+  const manual = S.mode===0, auto = S.mode===1, stop = S.mode===2, sens = !!S.sensor;
+  $('lMan').classList.toggle('on', manual); $('lAuto').classList.toggle('on', auto); $('lStop').classList.toggle('on', stop);
+  if (S.mode !== prevMode){ if (prevMode!==-1) log('Mode: '+['Manual','Otomatis','E-Stop'][S.mode], stop?'err':'ok'); prevMode = S.mode; }
+  // kendali
+  $('lockMan').style.display = manual ? 'none' : 'block';
+  JOINTS.forEach((_,i)=>{
+    const s=$('js'+i); s.disabled=!manual;
+    if (fresh(HR.cmd+i)) { s.value=S.cmd[i]; $('jv'+i).textContent=S.cmd[i]; }
+    $('jact'+i).textContent='aktual '+S.pos[i]+'°';
+  });
+  document.querySelectorAll('.jog button,#bHome,#bSnap,#bAdd,#bDel,#convTog button').forEach(b=>b.disabled=!manual);
+  $('sSpeed').disabled=!manual;
+  if (fresh(HR.speed)){ $('sSpeed').value=S.speed; $('vSpeed').textContent=S.speed+' °/s'; }
+  if (fresh(HR.convSpd)){ $('sCSpd').value=S.convSpeed; $('vCSpd').textContent=S.convSpeed+' %'; }
+  if (fresh(HR.conv)) markTog('convTog', S.cmdConv);
+  // program
+  setIf(HR.count,'fCount',S.stepCount); setIf(HR.wait,'fWait',S.stepWait); setIf(HR.autoSpeed,'fSpeed',S.autoSpeed);
+  $('progInfo').textContent = S.stepCount+' / '+N_STEPS+' step';
+  const runStep = auto && (!sens || S.phase===5 || S.phase===6) ? S.step : -1;
+  for (let k=0;k<N_STEPS;k++){
+    const el=$('st'+k), on = k<S.stepCount;
+    el.classList.toggle('idle', !on);
+    el.classList.toggle('siaga', on && sens && k===0);
+    el.classList.toggle('run', k===runStep);
+    $('stTag'+k).innerHTML = k===runStep ? '<span class="chip run">BERJALAN</span>' : (sens && k===0 ? '<span class="chip">SIAGA</span>' : 'Step '+(k+1));
+    JOINTS.forEach((_,i)=>{ const p=$(`p${k}_${i}`); if (document.activeElement!==p && fresh(poseAddr(k)+i)) p.value=S.poses[k][i]; });
+  }
+  // otomatis
+  if (fresh(HR.sensor) && document.activeElement!==$('fSensor')) $('fSensor').checked = sens;
+  setIf(HR.irDelay,'fIrDelay',S.irDelay); setIf(HR.retry,'fRetry',S.retryMax); setIf(HR.arrive,'fArrive',S.arrive);
+  $('fLoop').checked = S.loop; if (fresh(HR.autoConv)) $('fAutoConv').checked = !!S.autoConv;
+  $('sensorPart').style.display = sens ? '' : 'none';
+  $('plainPart').style.display = sens ? 'none' : '';
+  $('bPlay').disabled = !manual || S.stepCount < (sens?2:1);
+  $('bReset').style.display = (stop || S.fault) ? 'block' : 'none';
+  const phaseTxt = auto ? (sens ? (PHASES[S.phase]||'-') : 'Menjalankan program') : (S.fault ? 'Gagal' : (stop ? 'E-Stop' : 'Siap'));
+  $('autoInfo').textContent = phaseTxt;
+  $('kBox').textContent=S.boxes; $('kRetry').textContent=S.retryNow;
+  $('kIr').textContent = S.ir ? 'Ada kotak' : 'Kosong'; $('kIr').style.color = S.ir ? 'var(--org)' : '';
+  $('kStep').textContent = auto ? (S.step+1)+' / '+S.stepCount : '-'; $('kCyc').textContent = S.cycles;
+  const ph = auto && sens ? S.phase : 0;
+  FLOW.forEach(p=>{ const el=$('fl'+p); el.classList.toggle('now', p===ph); el.classList.toggle('done', ph>0 && p<ph); });
+  const fb=$('faultBox');
+  if (S.fault && !stop){ const f=FAULTS[S.fault]||['Gagal','Kode '+S.fault]; fb.style.display='block'; fb.innerHTML='<b>'+f[0]+'</b>'+f[1]; } else fb.style.display='none';
+  if (S.fault !== prevFault){ if (S.fault) log('GAGAL: '+(FAULTS[S.fault]||[S.fault])[0],'err'); prevFault = S.fault; }
+  if (S.boxes !== prevBoxes){ if (S.boxes>prevBoxes && prevBoxes>=0) log('Kotak ke-'+S.boxes+' berhasil dipindah','ok'); prevBoxes = S.boxes; }
+  // telemetri
+  const tgtStep = sens ? ((S.phase===5 || S.phase===6) ? S.step : 0) : S.step;
+  ARM.tgt = manual ? curPose() : (auto ? S.poses[tgtStep] : S.pos);
+  JOINTS.forEach((_,i)=>setGauge(i, S.pos[i], ARM.tgt[i]));
+  const convTxt = S.conv ? 'Jalan '+Math.abs(S.conv)+'%' : 'Berhenti';
+  $('pConv').textContent = convTxt; $('pPhase').textContent = phaseTxt; $('pBox').textContent = S.boxes;
+  $('pIr').textContent = S.ir ? 'Ada kotak' : 'Kosong'; $('pIr').className = 'pill '+(S.ir?'hot':'');
+  // status
+  $('tMode').textContent=['Manual','Otomatis','E-Stop'][S.mode]||'?'; $('tPhase').textContent=phaseTxt;
+  $('tStep').textContent=auto?(S.step+1)+' / '+S.stepCount:'-'; $('tConv').textContent=convTxt;
+  $('tIr').textContent=S.ir?'Ada kotak':'Kosong'; $('tBox').textContent=S.boxes; $('tPoll').textContent=++polls;
+  $('lat').textContent='respon '+Math.round(lat)+' ms';
+  ARM.cur = S.pos.slice(); ARM.conv = S.conv; ARM.ir = S.ir; ARM.phase = (auto && sens) ? S.phase : 0;
+}
+window.setView = name => (window.__setView ? window.__setView(name) : null);
+poll();
+</script>
+
+<script>
+function show3dError(msg){ const v=document.getElementById('view'); if(!v) return;
+  v.innerHTML='<div class="loading">3D gagal dimuat: '+String(msg).replace(/[<>&]/g,'')+'</div>'; }
+addEventListener('error', e => { if (e.filename && (e.filename.includes('vendor') || e.filename.endsWith('/'))) show3dError(e.message); });
+addEventListener('unhandledrejection', e => show3dError(e.reason));
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/OrbitControls.js';
+import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+
+const host = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+document.getElementById('loading').remove();
+
+const scene = new THREE.Scene();
+scene.fog = null;   // tanpa efek gelap karena jarak
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+camera.position.set(31, 25, 34);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 6.5, -2);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 6;
+controls.maxDistance = 220;
+controls.maxPolarAngle = Math.PI * 0.49;
+const CKEY = 'armstudio-cam-v1';
+const BUILTIN_CAM = { p: [34, 26, 40], t: [4, 8, 0] };
+function savedCam() { try { const c = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (c && c.p && c.t) return c; } catch (e) {} return null; }
+function saveCam() { try { localStorage.setItem(CKEY, JSON.stringify({ p: camera.position.toArray().map(v => +v.toFixed(2)), t: controls.target.toArray().map(v => +v.toFixed(2)) })); } catch (e) {} }
+{ const c = savedCam() || BUILTIN_CAM; camera.position.set(...c.p); controls.target.set(...c.t); }
+controls.addEventListener('end', saveCam);          // tampilan kamera terakhir diingat otomatis
+
+// ---------- cahaya ----------
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0xb9ad94, 1.1));
+const key = new THREE.DirectionalLight(0xfff4e2, 2.6);
+key.position.set(22, 40, 18);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+key.shadow.bias = -0.0004;
+key.shadow.radius = 4;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xffc49a, 0.7);
+rim.position.set(-26, 18, -24);
+scene.add(rim);
+const fill = new THREE.PointLight(0xffffff, 14, 80, 2);
+fill.position.set(-18, 10, 20);
+scene.add(fill);
+
+// ---------- material ----------
+const M = {
+  amber:   new THREE.MeshPhysicalMaterial({ color: 0xe8590c, metalness: 0.1, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+  enamel:  new THREE.MeshPhysicalMaterial({ color: 0x2a2e35, metalness: 0.3, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
+  graphite:new THREE.MeshStandardMaterial({ color: 0x3b3f46, metalness: 0.7, roughness: 0.4 }),
+  steel:   new THREE.MeshStandardMaterial({ color: 0xb9c2cf, metalness: 1.0, roughness: 0.22 }),
+  rubber:  new THREE.MeshStandardMaterial({ color: 0x15181d, metalness: 0.0, roughness: 0.85 }),
+  glow:    new THREE.MeshStandardMaterial({ color: 0xf6c344, emissive: 0xf2a900, emissiveIntensity: 0.6, roughness: 0.4 }),
+  ghost:   new THREE.MeshStandardMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.22, depthWrite: false, roughness: 0.5, emissive: 0xe8590c, emissiveIntensity: 0.25 }),
+  led:     new THREE.MeshStandardMaterial({ color: 0x5a5f66, emissive: 0x000000, roughness: 0.3 }),
+};
+
+// kotak sudut membulat (extrude + bevel), panjang di sumbu X mulai dari x0
+function rbox(len, h, d, r, x0 = 0) {
+  const s = new THREE.Shape(), w = len, hh = h;
+  const R = Math.min(r, w / 2, hh / 2);
+  s.moveTo(R, 0); s.lineTo(w - R, 0); s.quadraticCurveTo(w, 0, w, R); s.lineTo(w, hh - R);
+  s.quadraticCurveTo(w, hh, w - R, hh); s.lineTo(R, hh); s.quadraticCurveTo(0, hh, 0, hh - R);
+  s.lineTo(0, R); s.quadraticCurveTo(0, 0, R, 0);
+  const bev = Math.min(0.35, d / 4);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 10 });
+  g.translate(x0, -hh / 2, -(d - 2 * bev) / 2);
+  g.computeVertexNormals();
+  return g;
+}
+const cyl = (r1, r2, h, seg = 48) => new THREE.CylinderGeometry(r1, r2, h, seg);
+function mesh(geo, mat, parent, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+// silinder melintang (sumbu Z) untuk sendi
+function axle(r, len, mat, parent) {
+  const m = mesh(cyl(r, r, len), mat, parent);
+  m.rotation.x = Math.PI / 2;
+  return m;
+}
+
+// ---------- lantai ----------
+const floor = new THREE.Mesh(new THREE.CircleGeometry(140, 96), new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.95, metalness: 0.0 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new THREE.GridHelper(80, 40, 0xc9c0ab, 0xd9d2c1);
+grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.01; scene.add(grid);
+const ring = new THREE.Mesh(new THREE.RingGeometry(6.2, 6.45, 96), new THREE.MeshBasicMaterial({ color: 0xe8590c, transparent: true, opacity: 0.35 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
+
+// ---------- robot arm ----------
+function buildArm(ghost, L1 = 9, L2 = 8) {
+  const P = ghost ? { a: M.ghost, e: M.ghost, g: M.ghost, s: M.ghost, r: M.ghost, glow: M.ghost }
+                  : { a: M.amber, e: M.enamel, g: M.graphite, s: M.steel, r: M.rubber, glow: M.glow };
+  const add = (geo, mat, parent) => ghost ? (parent.add(new THREE.Mesh(geo, mat)), parent.children.at(-1)) : mesh(geo, mat, parent);
+  const root = new THREE.Group();
+  if (!ghost) {
+    add(cyl(5.2, 5.8, 0.9, 64), P.g, root).position.y = 0.45;              // pelat dasar
+    add(cyl(4.6, 5.0, 1.4, 64), P.e, root).position.y = 1.6;               // rumah base
+    const lip = add(new THREE.TorusGeometry(4.75, 0.12, 12, 96), P.glow, root);
+    lip.rotation.x = Math.PI / 2; lip.position.y = 2.35;
+    for (let i = 0; i < 8; i++) {                                           // baut
+      const b = add(cyl(0.22, 0.22, 0.3, 12), P.s, root);
+      const a = i / 8 * Math.PI * 2; b.position.set(Math.cos(a) * 5.0, 1.0, Math.sin(a) * 5.0);
+    }
+  }
+  const yaw = new THREE.Group(); yaw.position.y = 2.4; root.add(yaw);
+  add(cyl(3.8, 4.1, 1.6, 64), P.a, yaw).position.y = 0.8;                 // turntable (servo base di bawahnya)
+  // tiang tinggi: poros shoulder berada jauh di atas base, seperti robot aslinya
+  const SHY = 10.6;
+  for (const z of [-1.75, 1.75]) {
+    const plate = add(rbox(SHY + 0.4, 3.4, 0.7, 1.1, 0), P.e, yaw);
+    plate.rotation.z = Math.PI / 2; plate.position.set(0, 1.6, z);
+  }
+  if (!ghost) {                                                           // palang penguat antar pelat
+    for (const y of [4.2, 7.4]) { const t = add(cyl(0.3, 0.3, 3.5, 16), P.g, yaw); t.rotation.x = Math.PI / 2; t.position.set(-1.0, y, 0); }
+  }
+  const sh = new THREE.Group(); sh.position.y = SHY; yaw.add(sh);
+  axle(1.35, 4.4, P.g, sh);
+  for (const z of [-2.25, 2.25]) { const c = axle(0.75, 0.25, P.s, sh); c.position.z = z; }
+  if (!ghost) for (const z of [-3.0, 3.0]) {                              // servo shoulder di sisi tiang
+    add(new THREE.BoxGeometry(2.6, 2.2, 1.0), P.g, sh).position.set(-0.7, 0, z);
+    const horn = axle(0.55, 0.2, P.a, sh); horn.position.z = z * 1.17;
+  }
+  // lengan atas
+  add(rbox(L1 + 1.2, 2.2, 2.6, 1.1, -0.8), P.a, sh);
+  if (!ghost) { const st = add(rbox(L1 * 0.66, 0.35, 2.7, 0.17, L1 * 0.18), P.g, sh); st.position.y = 0.6; }
+  const el = new THREE.Group(); el.position.x = L1; sh.add(el);
+  axle(1.1, 3.4, P.g, el);
+  for (const z of [-1.75, 1.75]) { const c = axle(0.6, 0.22, P.s, el); c.position.z = z; }
+  if (!ghost) {                                                           // servo elbow
+    add(new THREE.BoxGeometry(2.2, 1.8, 0.9), P.g, el).position.set(-0.6, 0, 2.5);
+    add(new THREE.BoxGeometry(2.2, 1.8, 0.9), P.g, el).position.set(-0.6, 0, -2.5);
+  }
+  // lengan bawah
+  add(rbox(L2 + 0.6, 1.7, 2.0, 0.85, -0.6), P.e, el);
+  if (!ghost) { const st = add(rbox(L2 * 0.6, 0.3, 2.1, 0.15, L2 * 0.18), P.a, el); st.position.y = -0.55; }
+  const wr = new THREE.Group(); wr.position.x = L2; el.add(wr);
+  const wcyl = add(cyl(0.95, 0.95, 1.4, 32), P.g, wr); wcyl.rotation.z = Math.PI / 2; wcyl.position.x = 0.5;
+  const palm = add(rbox(1.2, 2.2, 3.4, 0.4, 1.1), P.a, wr);
+  if (!ghost) add(new THREE.BoxGeometry(1.8, 1.0, 1.5), P.g, wr).position.set(1.5, 1.6, 0);   // servo gripper
+  const fingers = [];
+  for (const side of [-1, 1]) {
+    const f = new THREE.Group(); wr.add(f);
+    add(rbox(3.0, 0.9, 0.5, 0.25, 2.2), P.e, f);
+    const pad = add(rbox(1.8, 0.95, 0.18, 0.09, 3.2), P.r, f); pad.position.z = -side * 0.3;
+    f.userData.side = side; fingers.push(f);
+  }
+  return { root, yaw, sh, el, wr, fingers };
+}
+// ---------- pengaturan tampilan (disimpan di browser) ----------
+const VKEY = 'armstudio-view-v5';
+const DEFAULT = {
+  // tiap sendi: sudut3D = (balik ? -1 : 1) * (servo - 90) * skala + sudut3D_saat_servo_90
+  joints: [
+    { inv: true,  scale: 1.0, off: 0 },       // Base        : 90 = menghadap tengah conveyor, 0 = kanan, 180 = kiri
+    { inv: false, scale: 1.0, off: 20 },      // Lengan Atas : 160 (Home) = tegak, makin kecil makin condong ke depan
+    { inv: true,  scale: 1.0, off: -135 },    // Siku        : 45 (Home) = lengan bawah lurus ke depan, makin besar makin menunduk
+    { inv: true,  scale: 3.0, off: 150 },     // Gripper     : 120 = terbuka, 170 = menutup
+  ],
+  robotYaw: 0, L1: 9, L2: 8,
+  convShow: true, convX: 14, convZ: 0, convRot: 90,   // conveyor di sisi kanan robot; lengan menghadapnya saat base di 90
+  ghost: true, trail: false,
+};
+let CFG = structuredClone(DEFAULT);
+try { const s = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (s) CFG = Object.assign(CFG, s); } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem(VKEY, JSON.stringify(CFG)); } catch (e) {} };
+
+let arm, ghost;
+function disposeArm(a) { a.root.traverse(o => o.geometry && o.geometry.dispose()); scene.remove(a.root); }
+function rebuildArm() {
+  if (arm) { disposeArm(arm); disposeArm(ghost); }
+  arm = buildArm(false, CFG.L1, CFG.L2); ghost = buildArm(true, CFG.L1, CFG.L2);
+  scene.add(arm.root); scene.add(ghost.root);
+  applyLayout();
+}
+
+// ---------- conveyor ----------
+function stripeTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#24272c'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = '#3a3e45'; g.lineWidth = 10;
+  for (let x = -64; x < 320; x += 32) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 24, 32); g.lineTo(x, 0); g.stroke(); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const conv = new THREE.Group(); scene.add(conv);
+const beltTex = stripeTexture();
+const belt = mesh(new THREE.BoxGeometry(28, 0.3, 5.2), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.8 }), conv);
+belt.position.y = 4.15;
+for (const z of [-2.95, 2.95]) {                                             // rangka samping
+  const rail = mesh(rbox(29.4, 1.3, 0.6, 0.4, -14.7), M.graphite, conv); rail.position.set(0, 3.9, z);
+  const strip = mesh(new THREE.BoxGeometry(29.4, 0.12, 0.62), M.glow, conv, false); strip.position.set(0, 4.62, z);
+}
+const rollers = [];
+for (const x of [-14, 14]) { const r = mesh(cyl(0.65, 0.65, 5.4, 32), M.steel, conv); r.rotation.x = Math.PI / 2; r.position.set(x, 4.0, 0); rollers.push(r); }
+for (const x of [-12, 12]) for (const z of [-2.6, 2.6]) { const l = mesh(rbox(3.6, 0.8, 0.8, 0.3, 0), M.graphite, conv); l.rotation.z = Math.PI / 2; l.position.set(x, 0, z); }
+const motor = mesh(cyl(1.0, 1.0, 2.4, 32), M.amber, conv); motor.rotation.x = Math.PI / 2; motor.position.set(14, 4.0, 4.4);
+// satu kardus di atas belt: berjalan ke ujung sensor, dicapit gripper, lalu dipindah ke ujung lain
+const SE = -1;                                    // ujung sensor IR di conveyor (1 = x positif, -1 = x negatif)
+const BOX_Y = 5.4, STOP_X = SE * 10.0, END_X = -SE * 11.5;
+const box = mesh(rbox(2.6, 2.2, 2.6, 0.3, -1.3), new THREE.MeshStandardMaterial({ color: 0xc9a46c, roughness: 0.8, metalness: 0.0 }), conv);
+box.position.set(-SE * 4, BOX_Y, 0);
+
+// sensor IR di ujung conveyor (LED menyala saat kotak terdeteksi)
+const post = mesh(new THREE.BoxGeometry(0.8, 3.2, 0.8), M.graphite, conv); post.position.set(SE * 11, 5.1, 3.6);
+const eye = mesh(new THREE.BoxGeometry(0.9, 0.7, 1.2), M.enamel, conv); eye.position.set(SE * 11, 6.3, 3.1);
+const led = mesh(new THREE.SphereGeometry(0.28, 16, 12), M.led, conv, false); led.position.set(SE * 11, 6.85, 3.1);
+
+// ---------- animasi ----------
+const rad = THREE.MathUtils.degToRad;
+const shown = ARM.cur.slice(), shownT = ARM.tgt.slice();
+const jv = (i, a) => { const j = CFG.joints[i]; return (j.inv ? -1 : 1) * (a - 90) * j.scale + j.off; };
+function pose(a, ang) {
+  a.yaw.rotation.y = -rad(jv(0, ang[0]));
+  a.sh.rotation.z = rad(jv(1, ang[1]));
+  a.el.rotation.z = rad(jv(2, ang[2]));
+  const open = THREE.MathUtils.clamp((jv(3, ang[3]) + 90) / 180, 0, 1);
+  a.fingers.forEach(f => f.position.z = f.userData.side * (0.35 + open * 1.15));
+}
+function applyLayout() {
+  for (const a of [arm, ghost]) if (a) a.root.rotation.y = rad(CFG.robotYaw);
+  conv.visible = CFG.convShow;
+  conv.position.set(CFG.convX, 0, CFG.convZ);
+  conv.rotation.y = rad(CFG.convRot);
+}
+rebuildArm();
+
+// ---------- jejak ujung gripper ----------
+const TRAIL_MAX = 600;
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+trailGeo.setDrawRange(0, 0);
+const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.85 }));
+scene.add(trailLine);
+let trailN = 0; const lastTip = new THREE.Vector3(1e9, 0, 0), tip = new THREE.Vector3();
+function clearTrail() { trailN = 0; trailGeo.setDrawRange(0, 0); lastTip.set(1e9, 0, 0); }
+function updateTrail() {
+  trailLine.visible = CFG.trail;
+  if (!CFG.trail) return;
+  arm.wr.updateWorldMatrix(true, false);
+  tip.set(4.6, 0, 0).applyMatrix4(arm.wr.matrixWorld);
+  if (tip.distanceTo(lastTip) < 0.15) return;
+  lastTip.copy(tip);
+  const pos = trailGeo.attributes.position;
+  if (trailN >= TRAIL_MAX) { pos.array.copyWithin(0, 3); trailN = TRAIL_MAX - 1; }
+  pos.setXYZ(trailN++, tip.x, tip.y, tip.z);
+  pos.needsUpdate = true; trailGeo.setDrawRange(0, trailN);
+}
+
+// ---------- panel Atur ----------
+const NAMES = ['Base', 'Lengan Atas', 'Siku', 'Gripper'];
+const OFFLBL = ['Sudut di 90&deg;', 'Sudut di 90&deg;', 'Sudut di 90&deg;', 'Bukaan di 90&deg;'];
+const panel = document.getElementById('vset');
+function slider(label, key, min, max, step, val, unit = '') {
+  return `<div class="sl"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="v-${key.replace(/\./g, '-')}">${val}${unit}</b></div>`;
+}
+function buildPanel() {
+  panel.innerHTML = `
+    <h3>Penyesuaian 3D</h3>
+    <p>Samakan arah gerak 3D dengan robot asli. Atur <b>Sudut di 90&deg;</b> dan <b>Balik arah</b> per sendi sampai pose 3D sama dengan robot. Tersimpan otomatis di browser ini.</p>
+    <h4>Sendi</h4>
+    ${CFG.joints.map((j, i) => `
+      <div class="jt"><div class="hd">${NAMES[i]}<label class="ck"><input type="checkbox" data-k="joints.${i}.inv" ${j.inv ? 'checked' : ''}> Balik arah</label></div>
+        ${slider(OFFLBL[i], `joints.${i}.off`, -180, 180, 0.5, j.off, '&deg;')}
+        ${slider('Skala gerak', `joints.${i}.scale`, 0.1, 2, 0.05, j.scale, '&times;')}
+      </div>`).join('')}
+    <h4>Model robot</h4>
+    ${slider('Putar robot', 'robotYaw', -180, 180, 1, CFG.robotYaw, '&deg;')}
+    ${slider('Lengan atas', 'L1', 5, 16, 0.5, CFG.L1)}
+    ${slider('Lengan bawah', 'L2', 4, 14, 0.5, CFG.L2)}
+    <h4>Conveyor</h4>
+    <label class="ck"><input type="checkbox" data-k="convShow" ${CFG.convShow ? 'checked' : ''}> Tampilkan conveyor</label>
+    ${slider('Posisi X', 'convX', -30, 30, 0.5, CFG.convX)}
+    ${slider('Posisi Z', 'convZ', -30, 30, 0.5, CFG.convZ)}
+    ${slider('Putar', 'convRot', -180, 180, 5, CFG.convRot, '&deg;')}
+    <h4>Tampilan</h4>
+    <p>Sudut kamera yang terakhir kamu atur diingat otomatis.</p>
+    <label class="ck"><input type="checkbox" data-k="ghost" ${CFG.ghost ? 'checked' : ''}> Tampilkan pose target (bayangan oranye)</label>
+    <label class="ck"><input type="checkbox" data-k="trail" ${CFG.trail ? 'checked' : ''}> Jejak gerak ujung gripper</label>
+    <div class="btns">
+      <button data-act="clearTrail">Hapus jejak</button>
+      <button data-act="resetCam">Reset kamera</button>
+      <button data-act="resetJoints">Reset sendi</button>
+      <button data-act="resetAll">Reset semua</button>
+      <button data-act="copy">Salin pengaturan</button>
+      <button data-act="paste">Tempel pengaturan</button>
+    </div>`;
+  panel.querySelectorAll('[data-k]').forEach(el => {
+    const path = el.dataset.k.split('.');
+    const set = v => { let o = CFG; for (let i = 0; i < path.length - 1; i++) o = o[path[i]]; o[path.at(-1)] = v; };
+    el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+      const v = el.type === 'checkbox' ? el.checked : +el.value;
+      set(v);
+      const out = document.getElementById('v-' + el.dataset.k.replace(/\./g, '-'));
+      if (out) out.innerHTML = v + (out.innerHTML.match(/[^\d.\-].*$/)?.[0] ?? '');
+      if (path[0] === 'L1' || path[0] === 'L2') { rebuildArm(); clearTrail(); }
+      else applyLayout();
+      if (path[0] === 'joints' || path[0] === 'robotYaw') clearTrail();
+      saveCfg();
+    });
+  });
+  panel.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const act = b.dataset.act;
+    if (act === 'clearTrail') clearTrail();
+    if (act === 'resetCam') { try { localStorage.removeItem(CKEY); } catch (e) {} window.__setView('iso'); }
+    if (act === 'resetJoints') CFG.joints = structuredClone(DEFAULT.joints);
+    if (act === 'resetAll') CFG = structuredClone(DEFAULT);
+    if (act === 'copy') { try { await navigator.clipboard.writeText(JSON.stringify(CFG)); b.textContent = 'Tersalin!'; } catch (e) { prompt('Salin teks ini:', JSON.stringify(CFG)); } return; }
+    if (act === 'paste') {
+      const t = prompt('Tempel pengaturan (JSON):'); if (!t) return;
+      try { CFG = Object.assign(structuredClone(DEFAULT), JSON.parse(t)); } catch (e) { alert('Format pengaturan tidak valid'); return; }
+    }
+    saveCfg(); rebuildArm(); clearTrail(); buildPanel();
+  });
+}
+buildPanel();
+window.toggleSet = () => {
+  panel.classList.toggle('show');
+  document.getElementById('vsetBtn').classList.toggle('on', panel.classList.contains('show'));
+};
+const VIEWS = { iso: [31, 25, 34], front: [0, 12, 48], side: [48, 12, 0], top: [0.01, 58, 6] };
+let camGoal = null, tgtGoal = null;
+window.__setView = n => {
+  if (n === 'iso') { camGoal = new THREE.Vector3(...BUILTIN_CAM.p); tgtGoal = new THREE.Vector3(...BUILTIN_CAM.t); }
+  else { camGoal = new THREE.Vector3(...VIEWS[n]); tgtGoal = new THREE.Vector3(...BUILTIN_CAM.t); }
+};
+window.zoomView = dir => {
+  const base = camGoal ? camGoal.clone() : camera.position.clone();
+  const tg = tgtGoal ? tgtGoal.clone() : controls.target.clone();
+  const v = base.sub(tg), f = dir > 0 ? 0.8 : 1.25;
+  const len = THREE.MathUtils.clamp(v.length() * f, controls.minDistance, controls.maxDistance);
+  camGoal = tg.clone().add(v.setLength(len));
+};
+// ---------- kardus: ikut conveyor, dicapit gripper, dipindah ----------
+const BOX = { held: false, drop: false, dropX: 0 };
+const tipW = new THREE.Vector3(), boxW = new THREE.Vector3();
+const XLO = Math.min(STOP_X, END_X), XHI = Math.max(STOP_X, END_X);
+function updateBox(dt) {
+  arm.wr.updateWorldMatrix(true, false);
+  tipW.set(3.9, -0.3, 0).applyMatrix4(arm.wr.matrixWorld);          // titik di antara jari gripper
+  const open = THREE.MathUtils.clamp((jv(3, shown[3]) + 90) / 180, 0, 1);
+  if (!BOX.held) {
+    box.getWorldPosition(boxW);
+    const atSensor = Math.abs(box.position.x - STOP_X) < 1.5;
+    if (open < 0.3 && (boxW.distanceTo(tipW) < 5 || (ARM.phase === 5 && atSensor))) {
+      BOX.held = true; BOX.drop = false; scene.attach(box);          // dicapit: kardus ikut gripper
+    }
+  } else if (open > 0.38) {
+    BOX.held = false; BOX.drop = true; conv.attach(box);             // dilepas: jatuh ke belt
+    BOX.dropX = ARM.phase ? END_X : THREE.MathUtils.clamp(box.position.x, XLO, XHI);   // otomatis: selalu ke ujung lain
+  }
+  const k = Math.min(1, dt * 10), p = box.position;
+  if (BOX.held) { p.lerp(tipW, k); return; }
+  if (BOX.drop) {
+    const tx = BOX.dropX;
+    p.x += (tx - p.x) * k; p.z += (0 - p.z) * k; p.y += (BOX_Y - p.y) * k;
+    box.rotation.set(0, 0, 0);
+    if (Math.abs(p.y - BOX_Y) < 0.05 && Math.abs(p.z) < 0.05) { p.set(tx, BOX_Y, 0); BOX.drop = false; }
+    return;
+  }
+  if (ARM.ir) { p.x += (STOP_X - p.x) * Math.min(1, dt * 4); return; }   // sensor asli melihat kotak: kardus di depan sensor
+  const dir = Math.sign(ARM.conv);                                    // ikut belt, berhenti di depan sensor
+  if (dir) p.x = THREE.MathUtils.clamp(p.x + SE * dir * dt * 4.5, XLO, XHI);
+}
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = camera.aspect < 1.25 ? Math.min(70, 38 + (1.25 - camera.aspect) * 100) : 38;   // layar sempit: sudut pandang lebih lebar supaya robot dan conveyor muat
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  for (let i = 0; i < 4; i++) {
+    shown[i] += (ARM.cur[i] - shown[i]) * Math.min(1, dt * 10);
+    shownT[i] += ((ARM.tgt[i] ?? shownT[i]) - shownT[i]) * Math.min(1, dt * 14);
+  }
+  pose(arm, shown); pose(ghost, shownT);
+  const near = shown.every((v, i) => Math.abs(v - shownT[i]) < 1.5);
+  ghost.root.visible = CFG.ghost && !near;
+  updateTrail();
+  M.led.emissive.setHex(ARM.ir ? 0xff4d00 : 0x000000); M.led.emissiveIntensity = ARM.ir ? 2.2 : 0;
+  const dir = Math.sign(ARM.conv);
+  beltTex.offset.x -= SE * dir * dt * 0.9;
+  rollers.forEach(r => r.rotation.y += SE * dir * dt * 6);
+  updateBox(dt);
+  if (camGoal) { camera.position.lerp(camGoal, 0.08); if (camera.position.distanceTo(camGoal) < 0.2) { camGoal = null; saveCam(); } }
+  if (tgtGoal) { controls.target.lerp(tgtGoal, 0.08); if (controls.target.distanceTo(tgtGoal) < 0.05) tgtGoal = null; }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
