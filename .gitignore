@@ -1,0 +1,26 @@
+# Hasil build OpenPLC Editor (dibuat ulang saat Compile)
+Robot_Arm_PLC_dan_Web/Robot_Arm_PLC/build/
+
+# Data runtime lokal (program tersimpan & data simulator)
+Robot_Arm_PLC_dan_Web/Robot_Arm_Web/program.json
+simulasi_data*.json
+
+# Cadangan
+*.bak
+*.bak[0-9]
+*.backup-*
+index.backup-*.html
+*.ino.backup-*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
