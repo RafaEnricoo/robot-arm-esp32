@@ -28,7 +28,7 @@ lengkap dengan **visualisasi 3D** yang mengikuti posisi servo asli.
 
 | | Versi | Otak kendali | Fitur utama | Folder |
 |---|---|---|---|---|
-| ⭐ | **Arduino** *(terbaru)* | Sketch ESP32 (Arduino IDE) | 20 step, mode sensor IR, hitung kotak, coba-ulang otomatis, akselerasi servo halus, simpan di flash | [`Robot_Arm_Arduino/`](Robot_Arm_Arduino) |
+| ⭐ | **Arduino** *(terbaru, dipakai di video)* | Sketch ESP32 (Arduino IDE) | 20 step, mode sensor IR, hitung kotak, coba-ulang otomatis, akselerasi servo halus, simpan di flash | [`Robot_Arm_Arduino/`](Robot_Arm_Arduino) |
 | 🏭 | **OpenPLC** | Ladder diagram + blok C/C++ (OpenPLC Editor) | 7 step, Modbus RTU, program dipulihkan otomatis saat ESP restart | [`Robot_Arm_PLC_dan_Web/`](Robot_Arm_PLC_dan_Web) |
 | 🎨 | **Arm Studio (v2)** | Sketch ESP32 (Arduino IDE) | UI alternatif bertema terang, program pick & place 9 step bawaan, batas sudut per sendi | [`Robot_Arm_PLC_dan_Web_v2/`](Robot_Arm_PLC_dan_Web_v2) |
 
@@ -136,7 +136,8 @@ stateDiagram-v2
 | Komponen | Keterangan |
 |---|---|
 | ESP32 DevKit (ESP32-C3 juga bisa untuk versi OpenPLC) | Otak kendali |
-| 4× servo (SG90 / MG90S / MG996R) | Base, Shoulder, Elbow, Gripper |
+| 4× servo SG90 | Base, Shoulder, Elbow, Gripper |
+| Rangka lengan dari stik kayu | Ringan, mudah dibuat dan dimodifikasi |
 | Motor DC + driver **L298N** | Conveyor (ENA boleh tetap di-jumper, kecepatan lewat PWM di IN1/IN2) |
 | Modul sensor IR obstacle (3 pin) | VCC ke **3V3**, OUT aktif LOW |
 | Catu 5 V terpisah untuk servo (≥ 2–3 A) + kapasitor 470–1000 µF | **GND disatukan** dengan ESP32 |
@@ -278,10 +279,23 @@ robot-arm-esp32/
 
 ---
 
-## 👥 Kontributor
+## 👥 Tim Penyusun
 
-- [**@RafaEnricoo**](https://github.com/RafaEnricoo)
-- [**@Hamim688**](https://github.com/Hamim688)
+**Kelompok 5 · Kelas TI-3C**
+
+| Nama | NIM |
+|---|---|
+| Muhammad Hikmal Alfaridzy B. | 4.33.24.2.13 |
+| Muhammad Rafa Enrico ([@RafaEnricoo](https://github.com/RafaEnricoo)) | 4.33.24.2.15 |
+| Rajaba Hamim Maududi ([@Hamim688](https://github.com/Hamim688)) | 4.33.24.2.18 |
+
+| | |
+|---|---|
+| **Mata kuliah** | Otomasi Industri |
+| **Dosen pengampu** | Tahan Prahara, S.T., M.Kom. |
+| **Program studi** | Sarjana Terapan Teknologi Rekayasa Komputer |
+| **Jurusan** | Teknik Elektro |
+| **Institusi** | Politeknik Negeri Semarang |
 
 <div align="center">
 <sub>Dibuat untuk mata kuliah Otomasi Industri · Politeknik Negeri Semarang</sub>
