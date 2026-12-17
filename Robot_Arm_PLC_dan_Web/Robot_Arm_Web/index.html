@@ -1,0 +1,1481 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07090a">
+<title>ARM-PLC Console</title>
+<style>
+:root{
+  --bg:#07090a; --stage:#0a0d0f; --panel:#0e1214; --raise:#161b1e;
+  --hair:#1f272b; --hair2:#2d383e;
+  --text:#e9eff1; --dim:#8b979d;
+  --cyan:#22d3ee; --cyan2:#67e8f9; --cyan-ink:#031a1e;
+  --red:#ff3b2f;
+  --ui:Bahnschrift,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --bar:56px;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--ui);font-variant-numeric:tabular-nums;
+  display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+input:disabled,button:disabled,select:disabled{opacity:.38;cursor:not-allowed}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.92em;color:var(--text)}
+
+/* ---------- bilah atas ---------- */
+header{position:relative;z-index:20;background:var(--bg);border-bottom:1px solid var(--hair)}
+.bar{display:flex;align-items:center;gap:14px;height:var(--bar);padding:0 18px}
+.brand{font-weight:700;font-size:19px;letter-spacing:.07em;font-variation-settings:"wdth" 85}
+.state{display:flex;align-items:center;gap:10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--hair2);flex:none}
+.dot.ok{background:var(--cyan);box-shadow:0 0 0 3px #22d3ee26}
+.dot.err{background:var(--red);box-shadow:0 0 0 3px #ff3b2f26}
+.chip{height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:6px;font-size:12px;font-weight:700;letter-spacing:.07em;
+  border:1px solid var(--hair2);color:var(--text)}
+.chip.AUTO{background:var(--cyan);border-color:var(--cyan);color:var(--cyan-ink)}
+.chip.ESTOP{background:var(--red);border-color:var(--red);color:#fff;animation:blink 1s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:.5}}
+.grow{flex:1}
+.reset{display:none;height:40px;padding:0 16px;border-radius:8px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);font-weight:600}
+.reset:hover{background:#22d3ee1a}
+.estop{height:40px;padding:0 22px;border-radius:999px;border:2px solid #f5c400;background:var(--red);color:#fff;
+  font-weight:700;letter-spacing:.05em;box-shadow:0 0 0 3px var(--bg)}
+.estop:hover{background:#ff5247}
+.estop:active{transform:scale(.97);background:#d92a1f}
+.linkbar{display:none;padding:8px 18px;font-size:13px;color:var(--dim);background:var(--panel);border-top:1px solid var(--hair)}
+.linkbar.show{display:block}
+.linkbar.err{background:#2a0f0d;color:#ffb9b1;border-top-color:#5b1a15}
+
+/* ---------- panggung 3D ---------- */
+main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
+.stage{position:relative;background:var(--stage);min-height:0;overflow:hidden}
+#view{position:absolute;inset:0}
+#view canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+#view canvas:active{cursor:grabbing}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:13px;padding:20px;text-align:center}
+.legend{position:absolute;left:16px;top:14px;display:flex;gap:16px;font-size:12px;color:var(--dim);pointer-events:none}
+.legend i{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:2px}
+.legend .a{background:var(--cyan)}
+.legend .t{border:1.5px solid var(--text)}
+.views{position:absolute;right:14px;top:12px;display:flex;border:1px solid var(--hair2);border-radius:8px;background:#07090acc;backdrop-filter:blur(6px);overflow:hidden}
+.views button{background:none;border:0;border-left:1px solid var(--hair2);padding:7px 12px;font-size:13px;color:var(--dim)}
+.views button:first-child{border-left:0}
+.views button:hover{color:var(--text);background:var(--raise)}
+.views button.on{color:var(--cyan-ink);background:var(--cyan)}
+.zoom{position:absolute;left:12px;bottom:86px;display:flex;flex-direction:column;border:1px solid var(--hair2);border-radius:8px;background:#07090acc;backdrop-filter:blur(6px);overflow:hidden;z-index:2}
+.zoom button{background:none;border:0;border-top:1px solid var(--hair2);width:38px;height:38px;font-size:20px;line-height:1;color:var(--dim);cursor:pointer}
+.zoom button:first-child{border-top:0}
+.zoom button:hover{color:var(--text);background:var(--raise)}
+.readout{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:16px;padding:12px 16px;right:0;bottom:0;display:flex;align-items:flex-end;gap:16px;padding:12px 16px;
+  background:#07090ad9;backdrop-filter:blur(8px);border-top:1px solid var(--hair)}
+.hud{display:flex;gap:28px;flex:1;min-width:0}
+.hud div{display:flex;flex-direction:column;min-width:0}
+.hud span{font-size:12px;color:var(--dim)}
+.hud b{font-size:22px;font-weight:600;line-height:1.15}
+.convBadge{font-size:13px;color:var(--dim);white-space:nowrap;padding-bottom:3px}
+.convBadge.run{color:var(--cyan)}
+
+/* panel penyesuaian 3D */
+.vset{position:absolute;right:14px;top:56px;bottom:78px;width:310px;overflow:auto;display:none;background:var(--panel);
+  border:1px solid var(--hair2);border-radius:10px;padding:14px;font-size:13px;z-index:5;scrollbar-width:thin;scrollbar-color:var(--hair2) transparent}
+.vset.show{display:block}
+.vset h3{margin:0 0 4px;font-size:15px}
+.vset p{margin:4px 0 10px;color:var(--dim);font-size:12px;line-height:1.45}
+.vset h4{margin:16px 0 8px;font-size:13px;font-weight:600;color:var(--cyan)}
+.vset .jt{background:var(--raise);border:1px solid var(--hair);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.vset .jt .hd{display:flex;justify-content:space-between;align-items:center;font-weight:600;margin-bottom:4px}
+.vset label.ck{display:flex;align-items:center;gap:7px;font-weight:400;color:var(--dim);font-size:12px;cursor:pointer;margin:4px 0}
+.vset label.ck input{accent-color:var(--cyan)}
+.vset .sl{display:grid;grid-template-columns:96px 1fr 46px;align-items:center;gap:8px;margin:4px 0;color:var(--dim);font-size:12px}
+.vset .sl b{color:var(--text);text-align:right;font-weight:500}
+.vset .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.vset .btns button{background:var(--raise);border:1px solid var(--hair2);border-radius:6px;padding:6px 10px;font-size:12px}
+.vset .btns button:hover{border-color:var(--text)}
+
+/* ---------- panel kontrol ---------- */
+.rail{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--hair)}
+.tabs{display:flex;padding:0 10px;border-bottom:1px solid var(--hair)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:15px 0 13px;color:var(--dim);font-weight:600}
+.tabs button:hover{color:var(--text)}
+.tabs button.on{color:var(--text);border-bottom-color:var(--cyan)}
+.pane{display:none;flex:1;min-height:0;overflow:auto;padding:20px 22px 32px;scrollbar-width:thin;scrollbar-color:var(--hair2) transparent}
+.pane.on{display:block}
+.notice{display:none;border:1px solid var(--hair2);border-left:3px solid var(--text);background:var(--raise);padding:10px 12px;border-radius:6px;font-size:13px;margin-bottom:20px}
+.sec{margin:28px 0 14px;font-size:13px;font-weight:600;color:var(--dim);display:flex;align-items:center;gap:12px}
+.sec::after{content:"";flex:1;height:1px;background:var(--hair)}
+.sec:first-child,.notice+.sec{margin-top:0}
+.hint{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+
+/* penggaris sendi: tuas putih = target, segitiga cyan = posisi aktual */
+.joint{margin-bottom:22px}
+.jtop{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:8px}
+.jname b{display:block;font-size:15px;font-weight:600}
+.jname span{font-size:12px;color:var(--dim)}
+.jnum{text-align:right}
+.jdeg{font-size:32px;font-weight:600;line-height:1}
+.jdeg i{font-style:normal;font-size:16px;color:var(--dim);margin-left:1px;vertical-align:top;position:relative;top:3px}
+.jnum em{display:block;font-style:normal;font-size:12px;color:var(--cyan);margin-top:4px}
+.ruler{position:relative;height:44px;--tw:12px}
+.ruler .ticks{position:absolute;left:calc(var(--tw)/2);right:calc(var(--tw)/2);top:31px;height:6px;pointer-events:none;
+  background:repeating-linear-gradient(90deg,var(--hair2) 0 1px,transparent 1px calc(100%/18));border-right:1px solid var(--hair2)}
+.ruler .ticks.major{height:11px;background:repeating-linear-gradient(90deg,#8b979d 0 1px,transparent 1px calc(100%/6));border-right:1px solid #8b979d}
+.ruler .act{position:absolute;top:5px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:10px solid var(--cyan);
+  left:calc(var(--tw)/2 + (100% - var(--tw))*var(--p,.5));transform:translateX(-50%);transition:left .25s linear;pointer-events:none}
+.ruler input[type=range]{position:absolute;left:0;top:15px;width:100%;height:28px}
+.ruler.plain{height:30px}
+.ruler.plain input[type=range]{top:1px}
+.scale{display:flex;justify-content:space-between;padding:0 2px;font-size:11px;color:var(--dim);margin-top:-1px}
+
+/* slider dasar (panel 3D) */
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;margin:0;width:100%;height:22px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--hair2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--text);margin-top:-5.5px;border:0}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--hair2)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--text);border:0}
+.ruler input[type=range]::-webkit-slider-thumb{width:12px;height:28px;border-radius:3px;margin-top:-12.5px;box-shadow:0 0 0 2px var(--panel)}
+.ruler input[type=range]::-moz-range-thumb{width:12px;height:28px;border-radius:3px;box-shadow:0 0 0 2px var(--panel)}
+.ruler input[type=range]:focus-visible{outline:none}
+.ruler input[type=range]:focus-visible::-webkit-slider-thumb{background:var(--cyan)}
+.ruler input[type=range]:focus-visible::-moz-range-thumb{background:var(--cyan)}
+
+/* tombol */
+.row{display:flex;gap:10px}
+.row>.btn{flex:1}
+.btn{min-height:42px;padding:0 16px;border-radius:8px;border:1px solid var(--hair2);background:var(--raise);font-weight:600}
+.btn:hover:not(:disabled){border-color:var(--text)}
+.btn.primary{background:var(--cyan);border-color:var(--cyan);color:var(--cyan-ink)}
+.btn.primary:hover:not(:disabled){background:var(--cyan2);border-color:var(--cyan2)}
+.btn.link{background:none;border:0;min-height:34px;padding:0;color:var(--dim);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.btn.link:hover:not(:disabled){color:var(--text)}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--hair2);border-radius:8px;overflow:hidden}
+.seg button{min-height:44px;border:0;border-left:1px solid var(--hair2);background:var(--raise);font-weight:600}
+.seg button:first-child{border-left:0}
+.seg button:hover:not(:disabled){background:#1d2428}
+.seg button.on{background:var(--cyan);color:var(--cyan-ink)}
+.seg button.stop.on{background:var(--text);color:var(--bg)}
+.seg.small button{min-height:38px;font-size:13px}
+
+/* program */
+.form{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+.form label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+.form input[type=number],.form select{width:100%;min-height:40px;background:var(--bg);border:1px solid var(--hair2);border-radius:8px;padding:0 10px}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:18px;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--cyan)}
+.saved{font-size:12px;color:var(--dim);margin-top:14px;line-height:1.5}
+.saved b{color:var(--cyan);font-weight:600}
+.notice.alarm{border-left-color:var(--red);margin:16px 0 0;line-height:1.5}
+.sensorstat{display:none;gap:10px;margin-top:16px}
+.sensorstat div{flex:1;min-width:0;border:1px solid var(--hair2);border-radius:8px;padding:10px 12px;background:var(--raise)}
+.sensorstat span{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.sensorstat b{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.sensorstat b.hit{color:var(--cyan)}
+.form.one{grid-template-columns:1fr 1fr 1fr;margin-top:16px;align-items:end}
+@media (max-width:520px){.form.one{grid-template-columns:1fr 1fr}.sensorstat{flex-wrap:wrap}}
+.steps{--cols:2rem repeat(4,minmax(0,1fr)) 4.4rem}
+.stephead,.step{display:grid;grid-template-columns:var(--cols);gap:6px;align-items:center}
+.stephead{font-size:11px;color:var(--dim);padding-bottom:6px;border-bottom:1px solid var(--hair)}
+.stephead span{text-align:center}
+.step{position:relative;padding:7px 0;border-bottom:1px solid var(--hair)}
+.step.off{opacity:.38}
+.step.active::before{content:"";position:absolute;left:-22px;top:0;bottom:0;width:3px;background:var(--cyan)}
+.sn{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.sn b{font-size:15px}
+.sn small{font-size:9px;color:var(--cyan);min-height:10px}
+.step.active .sn b{color:var(--cyan)}
+.step input{width:100%;min-width:0;height:34px;background:var(--bg);border:1px solid var(--hair2);border-radius:6px;padding:0 4px;text-align:center;-moz-appearance:textfield}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.sb{display:grid;gap:4px}
+.sb .btn{min-height:28px;padding:0 6px;font-size:12px}
+
+/* status */
+.kv{margin:0}
+.kv div{display:flex;justify-content:space-between;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--hair)}
+.kv dt{color:var(--dim)}
+.kv dd{margin:0;font-weight:600;font-size:17px}
+.log{margin-top:22px;background:var(--bg);border:1px solid var(--hair);border-radius:8px;height:210px;overflow:auto;font:12px/1.5 Consolas,"Cascadia Mono",monospace;padding:8px 10px}
+.log div{color:var(--dim)}
+.log .ok{color:#7ddff0}
+.log .err{color:#ffb9b1}
+
+/* ---------- polesan v2 ---------- */
+.card{background:var(--raise);border:1px solid var(--hair);border-radius:12px;padding:14px 16px}
+.runbox{display:grid;gap:12px}
+.runhead{display:flex;align-items:center;gap:10px}
+.runhead b{font-size:15px}
+.runhead .pill{margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--hair2);color:var(--dim)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--hair2)}
+.pill.on{color:var(--cyan);border-color:#22d3ee55} .pill.on i{background:var(--cyan);box-shadow:0 0 0 3px #22d3ee26}
+.pill.bad{color:#ffb9b1;border-color:#ff3b2f66} .pill.bad i{background:var(--red)}
+.btn.big{min-height:50px;font-size:15px;border-radius:10px}
+.sensorstat{margin-top:0}
+.modepick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.modepick button{text-align:left;border:1px solid var(--hair2);background:var(--raise);border-radius:10px;padding:11px 12px;display:grid;gap:3px}
+.modepick button b{font-size:14px}
+.modepick button span{font-size:12px;color:var(--dim);line-height:1.35}
+.modepick button:hover:not(:disabled){border-color:var(--text)}
+.modepick button.on{border-color:var(--cyan);background:#22d3ee12;box-shadow:inset 0 0 0 1px var(--cyan)}
+.modepick button.on b{color:var(--cyan)}
+details.more{margin-top:18px;border:1px solid var(--hair);border-radius:10px;background:var(--raise)}
+details.more summary{cursor:pointer;list-style:none;padding:12px 14px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:8px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);transition:transform .15s}
+details.more[open] summary::after{transform:rotate(-135deg)}
+details.more summary small{color:var(--dim);font-weight:400}
+details.more .inner{padding:2px 14px 16px}
+/* daftar step */
+.tl{position:relative}
+.tl::before{content:"";position:absolute;left:15px;top:14px;bottom:14px;width:2px;background:var(--hair)}
+.stp{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin-bottom:10px}
+.stp.hide{display:none}
+.stp .no{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--bg);border:2px solid var(--hair2);z-index:1}
+.stp .bd{border:1px solid var(--hair);border-radius:10px;background:var(--raise);padding:9px 10px 10px}
+.stp .hdr{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:12px;color:var(--dim)}
+.stp .hdr .sp{flex:1}
+.stp .hdr .btn{min-height:28px;padding:0 10px;font-size:12px;border-radius:7px}
+.stp .vals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stp .vals label{display:grid;gap:3px;font-size:10.5px;color:var(--dim)}
+.stp .vals input{width:100%;min-width:0;height:32px;background:var(--bg);border:1px solid var(--hair2);border-radius:7px;text-align:center;font-weight:600;-moz-appearance:textfield}
+.stp .vals input::-webkit-outer-spin-button,.stp .vals input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stp .vals input:focus{border-color:var(--cyan);outline:none}
+.tag{font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--text);color:var(--bg)}
+.tag.run{background:var(--cyan);color:var(--cyan-ink)}
+.stp.siaga .no{background:var(--text);border-color:var(--text);color:var(--bg)}
+.stp.run .no{background:var(--cyan);border-color:var(--cyan);color:var(--cyan-ink);box-shadow:0 0 0 5px #22d3ee2b}
+.stp.run .bd{border-color:var(--cyan)}
+.empty{border:1px dashed var(--hair2);border-radius:10px;padding:16px;text-align:center;color:var(--dim);font-size:13px;margin-bottom:10px}
+.addbar{display:grid;grid-template-columns:1fr auto;gap:8px;padding-left:42px}
+.addbar .btn{min-height:40px}
+.btn.dash{border-style:dashed;background:transparent;color:var(--cyan);border-color:#22d3ee77}
+.btn.dash:hover:not(:disabled){background:#22d3ee12;border-color:var(--cyan)}
+.cnt{font-size:12px;color:var(--dim);font-weight:500}
+/* penghitung kotak */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{border:1px solid var(--hair2);border-radius:10px;padding:10px 12px;background:var(--bg);min-width:0}
+.stat span{display:block;font-size:11.5px;color:var(--dim);margin-bottom:3px}
+.stat b{display:block;font-size:14px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat b.hit{color:var(--cyan)}
+.stat.boxes{position:relative;background:linear-gradient(135deg,#22d3ee1f,#22d3ee05);border-color:#22d3ee55}
+.stat.boxes b{font-size:30px;line-height:1;color:var(--cyan);font-weight:700;letter-spacing:-.02em}
+.stat.boxes b.bump{animation:bump .5s ease}
+@keyframes bump{30%{transform:scale(1.25)}}
+.rstbtn{position:absolute;right:8px;bottom:8px;height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--hair2);background:var(--raise);font-size:11.5px;color:var(--dim)}
+.rstbtn:hover:not(:disabled){color:var(--text);border-color:var(--text)}
+/* chip status di bawah 3D */
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.schip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--hair2);background:#0e1214cc;font-size:12.5px;color:var(--dim);white-space:nowrap}
+.schip i{width:8px;height:8px;border-radius:50%;background:var(--hair2)}
+.schip b{color:var(--text);font-weight:600}
+.schip.run{border-color:#22d3ee66;color:var(--cyan)} .schip.run i{background:var(--cyan);box-shadow:0 0 0 3px #22d3ee2b;animation:pulse 1.2s infinite}
+.schip.hit{border-color:#ff8a3d77;color:#ffb27a} .schip.hit i{background:#ff8a3d;box-shadow:0 0 0 3px #ff8a3d2e}
+.schip.box b{color:var(--cyan);font-size:14px}
+@keyframes pulse{50%{opacity:.4}}
+
+/* jog sendi */
+.jog{display:flex;gap:4px;margin-top:8px}
+.jog button{flex:1;height:30px;border-radius:7px;border:1px solid var(--hair2);background:var(--raise);font-size:12px;font-weight:600;color:var(--dim)}
+.jog button:hover:not(:disabled){color:var(--text);border-color:var(--text)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ---------- polesan v3: kartu jalankan, mode, step ---------- */
+.card.runbox{background:radial-gradient(120% 140% at 0% 0%,#22d3ee14 0%,transparent 55%),linear-gradient(180deg,#151b1e,#111618);
+  border-color:#26343a;border-radius:16px;padding:16px;box-shadow:0 10px 30px #0006,inset 0 1px 0 #ffffff08}
+.runhead b{font-size:16px;letter-spacing:.01em}
+.btn.big{min-height:54px;font-size:16px;border-radius:12px;letter-spacing:.02em}
+#bPlay{background:linear-gradient(135deg,#5eead4 0%,#22d3ee 45%,#0ea5e9 100%);border:0;color:#03161a;box-shadow:0 8px 24px #22d3ee40,inset 0 1px 0 #ffffff70}
+#bPlay:hover:not(:disabled){filter:brightness(1.08)}
+#bPlay:disabled{background:#1b2a2f;color:#5f7f88;box-shadow:none;opacity:1}
+.runbox .row .btn:not(#bPlay){background:#0b0f11;border-color:#2b383e}
+.runbox .row .btn:not(#bPlay):hover{border-color:#ff6b5e;color:#ffb3aa}
+.stats{grid-template-columns:1.15fr 1fr;grid-template-rows:auto auto;gap:8px}
+.stat{background:#0a0e10;border-color:#222d32;border-radius:12px;padding:10px 12px}
+.stat span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#71838a}
+.stat b{font-size:15px}
+.stat.boxes{grid-row:1/3;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px;min-height:118px;
+  background:radial-gradient(140% 120% at 100% 100%,#22d3ee30 0%,transparent 60%),#0a1316;border-color:#22d3ee55}
+.stat.boxes b{font-size:52px;line-height:.95;font-weight:700;letter-spacing:-.03em;
+  background:linear-gradient(180deg,#a5f3fc,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rstbtn{position:absolute;right:10px;top:10px;bottom:auto;width:30px;height:30px;padding:0;border-radius:50%;display:grid;place-items:center;
+  background:#ffffff0a;border:1px solid #2b383e;color:#8fb7c0}
+.rstbtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rstbtn:hover:not(:disabled){color:var(--cyan);border-color:var(--cyan);transform:rotate(-30deg)}
+.rstbtn{transition:transform .2s,color .15s,border-color .15s}
+.rstbtn:disabled{opacity:.3}
+.stat.ir b{display:flex;align-items:center;gap:10px;overflow:visible;padding-left:4px}
+.stat.ir em{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.stat.ir em{font-style:normal}
+.led{width:10px;height:10px;border-radius:50%;background:#33434a;flex:none;box-shadow:inset 0 1px 2px #0008}
+.stat.ir.hit{border-color:#ff8a3d77;background:#1a0f08} .stat.ir.hit b{color:#ffb27a}
+.stat.ir.hit .led{background:#ff8a3d;box-shadow:0 0 0 4px #ff8a3d2e,0 0 12px #ff8a3d}
+.modepick{gap:10px}
+.modepick button{position:relative;padding:14px 14px 13px 54px;border-radius:14px;background:#11171a;border-color:#243035;min-height:76px;align-content:center}
+.modepick button svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);width:28px;height:28px;padding:5px;border-radius:9px;
+  background:#1a2327;fill:none;stroke:#8b979d;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.modepick button.on{background:linear-gradient(135deg,#22d3ee1c,#22d3ee06);box-shadow:inset 0 0 0 1px var(--cyan),0 6px 20px #22d3ee14}
+.modepick button.on svg{background:var(--cyan);stroke:#03161a}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#71838a}
+.cnt{letter-spacing:0;text-transform:none;background:#151c1f;border:1px solid #243035;border-radius:999px;padding:1px 9px;color:#9fb0b6}
+.tl::before{left:15px;background:linear-gradient(180deg,#22d3ee55,#1f272b 30%)}
+.stp .bd{background:#11171a;border-color:#212b30;border-radius:14px;padding:11px 12px 12px;transition:border-color .15s}
+.stp .bd:hover{border-color:#34454c}
+.stp .no{background:#0b0f11;border-color:#2b383e;color:#9fb0b6}
+.stp .hdr{font-weight:600;color:#9fb0b6;font-size:12.5px}
+.stp .hdr .btn{background:#0b0f11;border-color:#2b383e;color:#c9d4d8;font-weight:600}
+.stp .hdr .btn:hover:not(:disabled){border-color:var(--cyan);color:var(--cyan)}
+.stp .vals label{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#6c7d84}
+.stp .vals input{height:36px;background:#0a0e10;border-color:#253137;border-radius:9px;font-size:14px}
+.stp.siaga .bd{border-color:#3a4a50}
+.stp.run .bd{background:linear-gradient(135deg,#22d3ee14,#11171a 60%);box-shadow:0 0 0 1px var(--cyan),0 8px 24px #22d3ee1a}
+.tag{background:#e9eff1;padding:3px 9px}
+.btn.dash{border-radius:12px}
+.addbar .btn{min-height:44px;border-radius:12px}
+
+/* ---------- HP dan layar sempit ---------- */
+@media (max-width:900px){
+  body{display:block;height:auto;overflow:visible}
+  header{position:sticky;top:0}
+  .bar{padding:0 12px;gap:10px}
+  .brand{font-size:17px}
+  .estop{padding:0 16px}
+  .linkbar{position:absolute;left:0;right:0;top:100%;padding:8px 12px;font-size:12px}
+  main{display:block}
+  .stage{position:sticky;top:var(--bar);height:40dvh;min-height:250px;z-index:10;border-bottom:1px solid var(--hair)}
+  .rail{border-left:0;min-height:60dvh}
+  .pane{overflow:visible;padding:18px 16px 40px}
+  .stp .vals{gap:5px}
+  .legend{left:12px;top:52px}
+  .views{right:10px;top:8px}
+  .readout{flex-wrap:wrap;row-gap:6px}
+  .chips{flex-basis:100%;justify-content:flex-start;order:2}
+  .views button{padding:6px 9px;font-size:12px}
+  .hud{gap:14px}
+  .hud b{font-size:17px}
+  .readout{padding:8px 12px;gap:10px}
+  .schip{height:26px;padding:0 9px;font-size:11.5px}
+  .vset{right:10px;top:46px;bottom:56px;width:min(310px,calc(100% - 20px))}
+}
+@media (prefers-reduced-motion:reduce){.chip.ESTOP{animation:none}.ruler .act{transition:none}}
+
+/* ---------- polesan v4: micro-interaction & animasi (tampilan saja) ---------- */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.34,1.56,.64,1)}
+/* masuk halaman */
+header .bar>*{animation:rise .6s var(--ease-out) both}
+header .bar>*:nth-child(2){animation-delay:.06s} header .bar>*:nth-child(4){animation-delay:.12s} header .bar>*:nth-child(5){animation-delay:.16s}
+.stage{animation:fadeIn .9s var(--ease-out) both}
+.rail{animation:slideL .7s var(--ease-out) .1s both}
+.legend,.views,.zoom,.readout{animation:rise .7s var(--ease-out) .35s both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes slideL{from{opacity:0;transform:translateX(24px)}}
+.brand{background:linear-gradient(90deg,var(--text) 0 40%,var(--cyan2) 50%,var(--text) 60% 100%);background-size:250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .6s var(--ease-out) both,shine 6s ease-in-out 1s infinite}
+@keyframes shine{0%,70%{background-position:100% 0}100%{background-position:-50% 0}}
+
+/* tombol: tekan memantul, transisi halus, ripple */
+.btn,.seg button,.modepick button,.jog button,.views button,.zoom button,.tabs button,.vset .btns button,.reset,.estop,.stp .hdr .btn{
+  position:relative;overflow:hidden;transition:transform .18s var(--ease-spring),background-color .2s,border-color .2s,color .2s,box-shadow .25s,filter .2s}
+.btn:active:not(:disabled),.seg button:active:not(:disabled),.jog button:active:not(:disabled),.modepick button:active:not(:disabled),
+.zoom button:active,.views button:active,.vset .btns button:active{transform:scale(.95)}
+.btn:hover:not(:disabled),.modepick button:hover:not(:disabled){transform:translateY(-1px)}
+.btn:hover:not(:disabled):active{transform:scale(.96)}
+.rpl{position:absolute;border-radius:50%;pointer-events:none;background:currentColor;opacity:.28;transform:scale(0);animation:rpl .6s var(--ease-out) forwards}
+@keyframes rpl{to{transform:scale(1);opacity:0}}
+#bPlay:not(:disabled){background-size:200% 200%;animation:flow 4s ease infinite}
+#bPlay:not(:disabled):hover{box-shadow:0 12px 32px #22d3ee66,inset 0 1px 0 #ffffff70}
+@keyframes flow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.estop{animation:rise .6s var(--ease-out) .16s both,estopGlow 2.4s ease-in-out 1s infinite}
+@keyframes estopGlow{0%,100%{box-shadow:0 0 0 3px var(--bg),0 0 0 0 #ff3b2f00}50%{box-shadow:0 0 0 3px var(--bg),0 0 18px 2px #ff3b2f66}}
+.estop:active{transform:scale(.93)}
+
+/* status koneksi & chip mode */
+.dot{transition:background-color .3s,box-shadow .3s}
+.dot.ok{animation:ping 2s var(--ease-out) infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 #22d3ee80}70%,100%{box-shadow:0 0 0 7px #22d3ee00}}
+.chip{transition:background-color .3s,color .3s,border-color .3s}
+.chip.swap{animation:chipPop .45s var(--ease-spring)}
+@keyframes chipPop{40%{transform:scale(1.14)}}
+.linkbar{animation:drop .35s var(--ease-out)}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+
+/* tab: garis bawah meluncur + panel memudar */
+.tabs{position:relative}
+.tabs button{border-bottom-color:transparent!important;transition:color .2s}
+.tabInk{position:absolute;bottom:-1px;height:2px;border-radius:2px;background:var(--cyan);box-shadow:0 0 10px #22d3eeaa;
+  transition:transform .4s var(--ease-out),width .4s var(--ease-out);pointer-events:none}
+.pane.on{animation:paneIn .4s var(--ease-out)}
+@keyframes paneIn{from{opacity:0;transform:translateY(10px)}}
+
+/* slider: isi warna sesuai nilai, tuas membesar */
+input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--cyan) 0 calc(var(--fill,0)*100%),var(--hair2) 0)}
+input[type=range]::-moz-range-progress{height:3px;border-radius:2px;background:var(--cyan)}
+input[type=range]::-webkit-slider-thumb{transition:transform .2s var(--ease-spring),box-shadow .2s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.18);box-shadow:0 0 0 5px #22d3ee22}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.3);box-shadow:0 0 0 8px #22d3ee2e;background:var(--cyan2)}
+input[type=range]::-moz-range-thumb{transition:transform .2s var(--ease-spring)}
+input[type=range]:active::-moz-range-thumb{transform:scale(1.3);background:var(--cyan2)}
+.ruler input[type=range]:hover::-webkit-slider-thumb{transform:scaleY(1.08) scaleX(1.25)}
+.ruler input[type=range]:active::-webkit-slider-thumb{transform:scaleY(1.12) scaleX(1.4);box-shadow:0 0 0 2px var(--panel),0 0 14px #22d3ee88}
+input[type=range]:disabled::-webkit-slider-thumb{transform:none;box-shadow:none}
+.ruler .act{transition:left .35s var(--ease-out);filter:drop-shadow(0 0 4px #22d3ee99)}
+.joint{transition:opacity .3s}
+.joint:has(input:active) .jdeg b{color:var(--cyan2)}
+.jdeg b,.hud b,.stat b,.kv dd{display:inline-block;transition:color .3s}
+.pop{animation:numPop .35s var(--ease-spring)}
+@keyframes numPop{40%{transform:scale(1.12)}}
+
+/* kartu step: muncul dan step aktif berdenyut */
+.stp:not(.hide){animation:stepIn .45s var(--ease-out) both}
+@keyframes stepIn{from{opacity:0;transform:translateX(-10px) scale(.98)}}
+.stp .no{transition:background-color .3s,border-color .3s,color .3s,box-shadow .3s,transform .3s var(--ease-spring)}
+.stp.run .no{animation:runPulse 1.4s ease-in-out infinite}
+@keyframes runPulse{0%,100%{box-shadow:0 0 0 4px #22d3ee2b}50%{box-shadow:0 0 0 9px #22d3ee10;transform:scale(1.06)}}
+.stp .bd{transition:border-color .25s,box-shadow .3s,background-color .3s,transform .25s var(--ease-out)}
+.stp:hover .bd{transform:translateX(2px)}
+.stp .vals input{transition:border-color .2s,box-shadow .2s}
+.stp .vals input:focus{box-shadow:0 0 0 3px #22d3ee22}
+.stp.flash .bd{animation:flash .8s var(--ease-out)}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--cyan),0 0 24px #22d3ee55}}
+.tag.run{animation:pulse 1.2s infinite}
+
+/* panel & detail */
+.vset.show{animation:panelIn .35s var(--ease-out)}
+@keyframes panelIn{from{opacity:0;transform:translateX(16px) scale(.98)}}
+details.more summary::after{transition:transform .3s var(--ease-spring)}
+details.more[open] .inner{animation:rise .35s var(--ease-out)}
+.notice{animation:rise .3s var(--ease-out)}
+.notice.alarm{animation:shake .5s var(--ease-out)}
+@keyframes shake{20%,60%{transform:translateX(-4px)}40%,80%{transform:translateX(4px)}}
+.pill,.pill i,.schip,.schip i,.stat,.led{transition:all .3s var(--ease-out)}
+.pill.on i{animation:ping 1.6s var(--ease-out) infinite}
+.stat.boxes b.bump{animation:bumpBig .6s var(--ease-spring)}
+@keyframes bumpBig{30%{transform:scale(1.3) translateY(-3px);filter:drop-shadow(0 0 10px #22d3ee)}}
+.modepick button svg{transition:background-color .3s,stroke .3s,transform .35s var(--ease-spring)}
+.modepick button.on svg{transform:translateY(-50%) rotate(-8deg) scale(1.08)}
+.log div{animation:rise .3s var(--ease-out)}
+
+/* toast notifikasi */
+.toasts{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:grid;gap:8px;z-index:100;pointer-events:none;justify-items:center}
+.toast{display:flex;align-items:center;gap:9px;padding:9px 16px;border-radius:999px;background:#0e1214ee;border:1px solid var(--hair2);
+  backdrop-filter:blur(10px);font-size:13px;box-shadow:0 10px 30px #0008;animation:toastIn .4s var(--ease-spring);max-width:90vw}
+.toast i{width:8px;height:8px;border-radius:50%;background:var(--cyan);flex:none;box-shadow:0 0 8px var(--cyan)}
+.toast.err{border-color:#ff3b2f66;color:#ffd2cc} .toast.err i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.toast.out{animation:toastOut .3s var(--ease-out) forwards}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px) scale(.92)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(8px) scale(.95)}}
+
+.plc .noplc{display:none!important}
+
+/* tombol hapus per step */
+.stp .hdr .btn.del{width:28px;padding:0;display:grid;place-items:center}
+.stp .hdr .btn.del svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.stp .hdr .btn.del:hover:not(:disabled){border-color:#ff6b5e;color:#ff8a80;background:#2a0f0d}
+
+/* panah +1/-1 di nilai step */
+.nud{position:relative;display:block}
+.stp .vals .nud input{padding-right:12px}
+.nud .ar{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:grid;gap:3px;opacity:.4;transition:opacity .2s}
+.nud:hover .ar,.nud:focus-within .ar{opacity:1}
+.nud .ar button{width:9px;height:7px;border:0;padding:0;background:none;color:#8b979d;font-size:0;display:grid;place-items:center;transition:color .15s,transform .15s}
+.nud .ar button::before{content:"";width:4px;height:4px;border-left:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:translateY(1px) rotate(45deg)}
+.nud .ar .dn::before{transform:translateY(-1px) rotate(225deg)}
+.nud .ar button:hover{color:var(--cyan)}
+.nud .ar button:active{transform:scale(.8)}
+@media (hover:none){.nud .ar{opacity:.8}}
+
+/* ---------- polesan v5: header, panggung 3D, HUD ---------- */
+header{background:linear-gradient(180deg,#0b1012,#07090a);border-bottom-color:transparent}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,#22d3ee55 20%,#22d3ee 50%,#22d3ee55 80%,transparent);background-size:200% 100%;animation:scan 8s linear infinite}
+@keyframes scan{to{background-position:-200% 0}}
+.brand{display:flex;align-items:center;gap:10px}
+.brand::before{content:"";width:22px;height:22px;border-radius:7px;flex:none;
+  background:conic-gradient(from 200deg,#22d3ee,#5eead4,#0ea5e9,#22d3ee);box-shadow:0 0 14px #22d3ee66;
+  -webkit-mask:radial-gradient(circle at 50% 50%,transparent 4px,#000 4.5px);mask:radial-gradient(circle at 50% 50%,transparent 4px,#000 4.5px);
+  animation:spin 9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.state{padding:4px 6px 4px 10px;border:1px solid var(--hair);border-radius:999px;background:#0e1214aa}
+.chip{border-radius:999px;height:26px}
+.chip.AUTO{box-shadow:0 0 16px #22d3ee55}
+
+.stage{background:
+  radial-gradient(60% 55% at 50% 38%,#13262c 0%,transparent 70%),
+  radial-gradient(40% 40% at 85% 10%,#22d3ee12 0%,transparent 70%),
+  linear-gradient(180deg,#0c1215,#070a0b)}
+.stage::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:radial-gradient(120% 90% at 50% 45%,transparent 55%,#000a 100%)}
+.stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.5;
+  background:repeating-linear-gradient(180deg,#ffffff03 0 1px,transparent 1px 3px)}
+.legend,.views,.zoom,.readout,.vset{z-index:3}
+.legend{gap:6px;top:14px}
+.legend span{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:999px;background:#0b1113bb;border:1px solid var(--hair);backdrop-filter:blur(8px)}
+.legend .a{box-shadow:0 0 8px var(--cyan)}
+.views,.zoom{border-radius:12px;border-color:#25323a;background:#0b1113b8;backdrop-filter:blur(10px) saturate(1.3);box-shadow:0 8px 24px #0007,inset 0 1px 0 #ffffff0a}
+.views{padding:3px;gap:2px;border:1px solid #25323a}
+.views button{border:0!important;border-radius:9px;padding:6px 12px}
+.views button.on{box-shadow:0 0 14px #22d3ee66}
+.zoom{padding:3px;gap:2px}
+.zoom button{border:0!important;border-radius:9px;width:36px;height:36px}
+.readout{background:linear-gradient(180deg,#07090a00,#07090ae6 40%);backdrop-filter:none;border-top:0;padding:28px 16px 12px}
+.hud{gap:10px}
+.hud div{position:relative;padding:8px 12px 10px;min-width:84px;border-radius:12px;background:#0b1113cc;border:1px solid #1f2b30;backdrop-filter:blur(8px)}
+.hud span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#71838a}
+.hud b{font-size:21px;letter-spacing:-.01em}
+.hud i{position:absolute;left:12px;right:12px;bottom:5px;height:2px;border-radius:2px;background:#1f2b30;overflow:hidden}
+.hud i::after{content:"";position:absolute;inset:0;width:calc(var(--p)*100%);background:linear-gradient(90deg,#0ea5e9,#22d3ee);box-shadow:0 0 6px #22d3ee;transition:width .35s var(--ease-out)}
+.schip{background:#0b1113cc;backdrop-filter:blur(8px);border-color:#22303a}
+.schip.box{border-color:#22d3ee44}
+@media (max-width:900px){.hud div{min-width:0;padding:6px 9px 9px}.hud b{font-size:16px}.readout{padding:18px 12px 8px}
+  .legend{top:58px;left:12px}.zoom{bottom:auto;top:100px;left:12px}.zoom button{width:32px;height:32px}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">ARM-PLC</div>
+    <div class="state"><span id="dot" class="dot" title="Koneksi ke ESP32"></span><span id="mode" class="chip">-</span></div>
+    <div class="grow"></div>
+    <button id="btnReset" class="reset" onclick="pulse(4,'Reset E-STOP')">Reset</button>
+    <button class="estop" onclick="pulse(3,'E-STOP!')">E-STOP</button>
+  </div>
+  <div class="linkbar show" id="linkbar" role="status"><span id="connTxt">Menghubungkan...</span></div>
+</header>
+
+<main>
+  <section class="stage">
+    <div id="view"><div class="loading" id="loading">Memuat 3D...</div></div>
+    <div class="legend"><span><i class="a"></i>Posisi aktual</span><span><i class="t"></i>Target</span></div>
+    <div class="views">
+      <button onclick="setView('iso')">Iso</button>
+      <button onclick="setView('front')">Depan</button>
+      <button onclick="setView('side')">Samping</button>
+      <button onclick="setView('top')">Atas</button>
+      <button id="vsetBtn" onclick="toggleSet()" title="Samakan tampilan 3D dengan robot asli">Atur</button>
+    </div>
+    <div class="zoom"><button onclick="zoomView(1)" title="Zoom in" aria-label="Zoom in">+</button><button onclick="zoomView(-1)" title="Zoom out" aria-label="Zoom out">&minus;</button></div>
+    <div class="vset" id="vset"></div>
+    <div class="readout">
+      <div class="hud" id="hud"></div>
+      <div class="chips">
+        <span class="schip" id="cConv"><i></i>Conveyor <b id="cConvT">-</b></span>
+        <span class="schip" id="cIr"><i></i>IR <b id="cIrT">-</b></span>
+        <span class="schip box" id="cBox">Kotak <b id="cBoxT">0</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="rail">
+    <div class="tabs" role="tablist">
+      <button class="on" data-tab="manual">Manual</button>
+      <button data-tab="prog">Program</button>
+      <button data-tab="status">Status</button>
+    </div>
+
+    <div class="pane on" id="tab-manual">
+      <div class="notice" id="manNotice">Kontrol manual terkunci saat mode AUTO atau E-STOP.</div>
+      <div class="sec">Sendi</div>
+      <div id="joints"></div>
+      <div class="joint">
+        <div class="jtop"><div class="jname"><b>Kecepatan servo</b><span>derajat per detik</span></div>
+          <div class="jnum"><span class="jdeg"><b id="vSpeed" style="font-weight:600">60</b></span></div></div>
+        <div class="ruler plain"><input type="range" id="sSpeed" min="5" max="240" value="60" aria-label="Kecepatan servo"></div>
+      </div>
+
+      <div class="sec">Conveyor</div>
+      <div class="seg" id="convSeg">
+        <button data-v="100" onclick="setConv(100)">&#9654; Start</button>
+        <button data-v="0" class="stop" onclick="setConv(0)">&#9632; Stop</button>
+      </div>
+      <div class="joint noplc" style="margin-top:18px">
+        <div class="jtop"><div class="jname"><b>Kecepatan conveyor</b><span>persen (manual dan AUTO)</span></div>
+          <div class="jnum"><span class="jdeg"><b id="vCSpd" style="font-weight:600">70</b><i>%</i></span></div></div>
+        <div class="ruler plain"><input type="range" id="sCSpd" min="10" max="100" step="5" value="70" aria-label="Kecepatan conveyor"></div>
+      </div>
+      <div class="hint noplc">Conveyor satu arah. Motor tidak mau jalan di speed rendah? Naikkan <code>MIN_DUTY</code> di sketch. Arah terbalik? Ubah <code>CONV_INVERT</code>.</div>
+
+      <div class="sec">Posisi</div>
+      <div class="quick">
+        <button class="btn primary" id="bDef" onclick="goDefault()" title="Kembalikan semua sendi ke posisi default">&#8962; Ke posisi default</button>
+        <button class="btn dash" id="bSnap" onclick="addStep()" title="Tambah step baru di bawah step terakhir dengan pose sekarang">+ Jadikan step baru</button>
+      </div>
+      <button class="btn link" id="bSaveDef" onclick="saveDefault()" style="margin-top:6px">Simpan pose sekarang sebagai default</button>
+      <div class="hint" id="defInfo" style="margin-top:2px"></div>
+    </div>
+
+    <div class="pane" id="tab-prog">
+      <div class="card runbox">
+        <div class="runhead"><b>Jalankan</b><span class="pill" id="runPill"><i></i><span id="runTxt">Siap</span></span></div>
+        <div class="row">
+          <button class="btn primary big" id="bPlay" onclick="pulse(1,'Play AUTO')">&#9654; Play</button>
+          <button class="btn big" onclick="pulse(2,'Stop AUTO')">&#9632; Stop</button>
+        </div>
+        <div class="stats" id="sensorStat">
+          <div class="stat boxes">
+            <span>Kotak dipindah</span>
+            <b id="sBoxes">0</b>
+            <button class="rstbtn" id="bRstBox" onclick="resetBoxes()" title="Reset hitungan ke 0" aria-label="Reset hitungan kotak">
+              <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+          </div>
+          <div class="stat"><span>Fase</span><b id="sPhase">-</b></div>
+          <div class="stat ir" id="irTile"><span>Sensor IR</span><b><i class="led"></i><em id="sIr">-</em></b></div>
+        </div>
+      </div>
+      <div class="notice alarm" id="faultBox"></div>
+
+      <div class="sec noplc" style="margin-top:24px">Mode kerja</div>
+      <div class="modepick noplc">
+        <button id="mSensor" onclick="setSensor(1)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4M9.2 9.2a4 4 0 0 0 0 5.6M14.8 9.2a4 4 0 0 1 0 5.6"/></svg><b>Sensor IR</b><span>Tunggu kotak, ambil, pindahkan, ulangi terus</span></button>
+        <button id="mPlain" onclick="setSensor(0)"><svg viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7"/><path d="M17 14l4 3-4 3z"/></svg><b>Urutan biasa</b><span>Jalankan step berurutan tanpa sensor</span></button>
+      </div>
+      <input type="checkbox" id="fSensor" hidden>
+
+      <div class="sec" style="margin-top:24px">Step program <span class="cnt" id="stepCnt">0 / 20</span></div>
+      <div class="hint" id="sensorHint" style="margin:-4px 0 14px"><b>Step 1 = posisi siaga.</b> Step 2 dan seterusnya = urutan ambil &amp; letakkan; setelah step terakhir lengan kembali ke step 1 sendiri.</div>
+      <div class="tl" id="steps"></div>
+      <div class="empty" id="stepEmpty">Belum ada step. Atur pose di tab Manual, lalu tekan tombol di bawah.</div>
+      <div class="addbar">
+        <button class="btn dash" id="bAdd" onclick="addStep()"title="Tambah step baru di bawah step terakhir dengan pose slider sekarang">+ Tambah step</button>
+        <button class="btn" id="bDel" onclick="dropStep()" title="Hapus step terakhir">Hapus terakhir</button>
+      </div>
+      <div class="saved" id="savedInfo"><b>&#10003;</b> Tersimpan otomatis di memori ESP32, tetap ada walau dimatikan.</div>
+
+      <details class="more" id="moreSet">
+        <summary>Pengaturan AUTO <small id="setSum"></small></summary>
+        <div class="inner">
+          <div class="form" style="margin-top:6px">
+            <div><label for="fWait">Jeda tiap step (ms)</label><input type="number" id="fWait" min="0" max="30000" step="100"></div>
+            <div><label for="fSpeed">Kecepatan servo AUTO (&deg;/s)</label><input type="number" id="fSpeed" min="5" max="240"></div>
+          </div>
+          <div class="form one" id="sensorForm">
+            <div><label for="fIrDelay">Jeda setelah terdeteksi (ms)</label><input type="number" id="fIrDelay" min="0" max="5000" step="50"></div>
+            <div><label for="fRetry">Coba ulang jika gagal</label><input type="number" id="fRetry" min="0" max="5"></div>
+            <div><label for="fArrive">Batas tunggu kotak (s, 0 = mati)</label><input type="number" id="fArrive" min="0" max="600"></div>
+          </div>
+          <div id="plainForm">
+            <div id="autoConvWrap" style="margin-top:16px"><label class="cnt" style="display:block;margin-bottom:6px">Conveyor saat AUTO</label>
+              <div class="seg small" id="autoConvSeg">
+                <button data-v="100" onclick="setAutoConv(100)">&#9654; Jalan</button>
+                <button data-v="0" class="stop" onclick="setAutoConv(0)">&#9632; Mati</button>
+              </div></div>
+            <label class="toggle" id="loopWrap"><input type="checkbox" id="fLoop"><span>Ulangi program terus-menerus</span></label>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="pane" id="tab-status">
+      <dl class="kv">
+        <div><dt>Mode</dt><dd id="tMode">-</dd></div>
+        <div><dt>Step aktif</dt><dd id="tStep">-</dd></div>
+        <div><dt>Siklus selesai</dt><dd id="tCyc">-</dd></div>
+        <div><dt>Conveyor</dt><dd id="tConv">-</dd></div>
+        <div><dt>Sensor IR</dt><dd id="tIr">-</dd></div>
+        <div><dt>Fase</dt><dd id="tPhase">-</dd></div>
+        <div><dt>Kotak dipindah</dt><dd id="tBoxes">0</dd></div>
+        <div><dt>Latensi</dt><dd id="tLat">-</dd></div>
+        <div><dt>Jumlah poll</dt><dd id="tPoll">0</dd></div>
+      </dl>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ===================== KONFIGURASI =====================
+const JOINTS = [
+  {key:'base',     name:'Base',     hint:'putar kiri-kanan'},
+  {key:'shoulder', name:'Shoulder', hint:'lengan atas'},
+  {key:'elbow',    name:'Elbow',    hint:'siku'},
+  {key:'gripper',  name:'Gripper',  hint:'capit'},
+];
+const HR = {cmd:32, speed:36, conv:37, count:38, wait:39, autoSpeed:40, autoConv:41, convSpd:47, sensor:48, irDelay:49, arrive:50, retry:51};
+const PHASES = ['-','Ke posisi siaga','Menunggu kotak','Kotak mendekat','Berhenti','Mengambil','Memeriksa','Kembali ke siaga'];
+const FAULTS = {1:'Gagal mengambil: kotak masih terdeteksi sensor setelah beberapa percobaan. Periksa posisi kotak dan gripper, lalu tekan Play.',
+  2:'Kotak tidak datang dalam batas waktu. Periksa conveyor dan apakah kotak sudah diletakkan.',
+  3:'Program kurang: atur jumlah step minimal 2 (step 1 = posisi siaga, step 2 dan seterusnya = urutan ambil/letakkan).'};
+const N_STEPS = 20;                 // jumlah kartu step yang dibuat (maks versi Arduino)
+// Satu web untuk dua versi: ESP32 Arduino (20 step, sensor IR) dan OpenPLC (7 step, tanpa sensor).
+// Versi PLC dikenali dari /api/state yang tidak punya field "sensor".
+let MAXS = N_STEPS, PLC = false;
+const PLC_SAFE = a => a <= 41 || (a >= 43 && a <= 46);   // PLC: HR 42 = heartbeat, HR 47 = penanda restart di server_win.py
+function setPLC(){
+  PLC = true; MAXS = 7; ARM.noIR = true; document.body.classList.add('plc');
+  $('savedInfo').innerHTML = '<b>&#10003;</b> Tersimpan otomatis oleh server (program.json) dan dipulihkan saat ESP32 restart.';
+  log('Terhubung ke versi OpenPLC: 7 step, tanpa sensor IR','ok');
+}
+const poseAddr = k => k < 6 ? 8 + 4*k : (k === 6 ? 43 : 64 + 4*(k-7));   // step 1-6: HR 8..31, step 7: HR 43..46, step 8-20: HR 64..115
+const MODES = ['MANUAL','AUTO','ESTOP'];
+window.ARM = {cur:[105,30,60,160], tgt:[105,30,60,160], conv:0};
+
+// ===================== UTIL & API =====================
+const $ = id => document.getElementById(id);
+let S = null, lastEdit = {};
+function log(msg, cls=''){ const d=document.createElement('div'); d.className=cls;
+  d.textContent=new Date().toLocaleTimeString()+'  '+msg; const L=$('log'); L.prepend(d); while(L.children.length>120) L.lastChild.remove(); }
+async function post(url, body){
+  try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+       const j=await r.json(); if(!j.ok) log(j.error,'err'); return j.ok; }
+  catch(e){ log('ESP32 tidak terjangkau','err'); return false; }
+}
+function pulse(coil, label){ post('/api/coil',{coil,value:true}).then(ok=>ok&&log(label,'ok')); }
+
+// ---------- posisi default (bisa diubah, tersimpan di browser) ----------
+const DEFKEY = 'armplc-default-pose';
+// Pose default robot asli (base, shoulder, elbow, gripper). Di 3D pose ini tampil: shoulder tegak ke atas,
+// elbow ke depan, base menghadap conveyor. Pemetaan 3D disamakan lewat kalibrasi di panel Atur.
+const FALLBACK_POSE = [105, 30, 60, 160];
+function factoryPose(){ return FALLBACK_POSE.slice(); }
+function getDefPose(){
+  try { const p = JSON.parse(localStorage.getItem(DEFKEY) || 'null');
+        if (Array.isArray(p) && p.length === 4 && p.every(Number.isFinite)) return p; } catch (e) {}
+  return factoryPose();
+}
+function showDefInfo(){ const el = $('defInfo'); if (el) el.textContent = 'Default sekarang: ' + getDefPose().map((v,i)=>JOINTS[i].name+' '+v+'°').join(', '); }
+function goDefault(){
+  const p = getDefPose();
+  p.forEach((v,i)=>{ $('js'+i).value = v; $('jv'+i).textContent = v; ARM.tgt[i] = v; });
+  writeRegs(HR.cmd, p).then(ok => ok && log('Default: ' + p.join(', '), 'ok'));
+}
+function saveDefault(){
+  const p = JOINTS.map((_,i)=>+$('js'+i).value);
+  try { localStorage.setItem(DEFKEY, JSON.stringify(p)); } catch (e) {}
+  showDefInfo(); log('Pose sekarang disimpan jadi default: ' + p.join(', '), 'ok');
+}
+document.addEventListener('DOMContentLoaded', showDefInfo);
+
+// penulisan register dengan antrean per alamat (slider digeser cepat tidak membanjiri Modbus)
+const pend = {}, busy = {};
+function writeReg(addr, value){
+  if (PLC && !PLC_SAFE(addr)) return;
+  lastEdit[addr] = Date.now(); pend[addr] = value;
+  if (busy[addr]) return;
+  (async function run(){ busy[addr]=true;
+    while (pend[addr] !== undefined){ const v=pend[addr]; delete pend[addr]; await post('/api/regs',{addr,values:[v]}); }
+    busy[addr]=false; })();
+}
+function writeRegs(addr, values){ if (PLC && values.some((_,i)=>!PLC_SAFE(addr+i))) return Promise.resolve(false); values.forEach((_,i)=>lastEdit[addr+i]=Date.now()); return post('/api/regs',{addr,values}); }
+const fresh = addr => Date.now() - (lastEdit[addr]||0) > 1500;   // jangan timpa input yang baru diedit
+const dirName = v => v ? 'Jalan' : 'Berhenti';
+function markSeg(id, v){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('on', (+b.dataset.v!==0)===(v!==0))); }
+
+// ===================== UI MANUAL =====================
+$('joints').innerHTML = JOINTS.map((j,i)=>`
+  <div class="joint">
+    <div class="jtop">
+      <div class="jname"><b>${j.name}</b><span>${j.hint}</span></div>
+      <div class="jnum"><span class="jdeg"><b id="jv${i}" style="font-weight:600">-</b><i>&deg;</i></span><em id="ja${i}">aktual -</em></div>
+    </div>
+    <div class="ruler">
+      <i class="ticks"></i><i class="ticks major"></i><i class="act" id="jm${i}"></i>
+      <input type="range" id="js${i}" min="0" max="180" value="90" aria-label="${j.name}, sudut target">
+    </div>
+    <div class="scale"><span>0</span><span>90</span><span>180</span></div>
+    <div class="jog"><button data-j="${i}" data-d="-5">&minus;5</button><button data-j="${i}" data-d="-1">&minus;1</button><button data-j="${i}" data-d="1">+1</button><button data-j="${i}" data-d="5">+5</button></div>
+  </div>`).join('');
+function setJoint(i, v){ v = Math.max(0, Math.min(180, Math.round(v))); $('js'+i).value = v; $('jv'+i).textContent = v; ARM.tgt[i] = v; writeReg(HR.cmd+i, v); }
+document.querySelectorAll('.jog button').forEach(b=>b.onclick=()=>{ const i=+b.dataset.j; setJoint(i, +$('js'+i).value + (+b.dataset.d)); });
+JOINTS.forEach((j,i)=>$('js'+i).addEventListener('input',e=>{ const v=+e.target.value; $('jv'+i).textContent=v; ARM.tgt[i]=v; writeReg(HR.cmd+i,v); }));
+$('sSpeed').addEventListener('input',e=>{ $('vSpeed').textContent=e.target.value; writeReg(HR.speed,+e.target.value); });
+$('sCSpd').addEventListener('input',e=>{ $('vCSpd').textContent=e.target.value; writeReg(HR.convSpd,+e.target.value); });
+function setConv(v){ markSeg('convSeg', v); writeReg(HR.conv, v); log('Conveyor: '+(v?'Start':'Stop'),'ok'); }
+function setAutoConv(v){ markSeg('autoConvSeg', v); writeReg(HR.autoConv, v); }
+
+// ===================== UI PROGRAM =====================
+$('fWait').onchange  = e => writeReg(HR.wait, Math.max(0, Math.min(30000, +e.target.value)));
+$('fSpeed').onchange = e => writeReg(HR.autoSpeed, Math.max(5, Math.min(240, +e.target.value)));
+$('fLoop').onchange  = e => post('/api/coil',{coil:5,value:e.target.checked});
+function setSensor(v){ $('fSensor').checked = !!v; writeReg(HR.sensor, v); log('Mode kerja: '+(v?'sensor IR':'urutan biasa'),'ok'); markMode(!!v); }
+function markMode(sens){ $('mSensor').classList.toggle('on', sens); $('mPlain').classList.toggle('on', !sens); }
+$('fIrDelay').onchange = e => writeReg(HR.irDelay, Math.max(0, Math.min(5000, +e.target.value)));
+$('fRetry').onchange   = e => writeReg(HR.retry, Math.max(0, Math.min(5, +e.target.value)));
+$('fArrive').onchange  = e => writeReg(HR.arrive, Math.max(0, Math.min(600, +e.target.value)));
+$('steps').innerHTML = [...Array(N_STEPS).keys()].map(k=>`
+  <div class="stp hide" id="st${k}">
+    <div class="no">${k+1}</div>
+    <div class="bd">
+      <div class="hdr"><span id="stS${k}">Step ${k+1}</span><span class="sp"></span>
+        <button class="btn" onclick="capture(${k})" title="Isi step ini dengan pose slider sekarang">Rekam</button>
+        <button class="btn" onclick="tryStep(${k})" title="Gerakkan robot ke pose step ini (mode manual)">Coba</button>
+        <button class="btn del" onclick="deleteStep(${k})" title="Hapus step ini (step di bawahnya naik satu)" aria-label="Hapus step ${k+1}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="vals">${JOINTS.map((j,i)=>`<label>${j.name}<span class="nud"><input type="number" inputmode="numeric" min="0" max="180" id="p${k}_${i}" aria-label="Step ${k+1}, ${j.name}"
+        onchange="this.value=Math.max(0,Math.min(180,+this.value));writeReg(${poseAddr(k)+i}, +this.value)"><span class="ar"><button type="button" class="up" data-n="1" tabindex="-1" aria-label="${j.name} +1"></button><button type="button" class="dn" data-n="-1" tabindex="-1" aria-label="${j.name} -1"></button></span></span></label>`).join('')}</div>
+    </div>
+  </div>`).join('');
+// panah +1/-1 di tiap nilai step (tahan untuk mengulang); simpan lewat onchange yang sama
+(() => { let t1, t2;
+  const bump = b => { const inp = b.closest('.nud').querySelector('input');
+    inp.value = Math.max(0, Math.min(180, (+inp.value || 0) + (+b.dataset.n))); inp.dispatchEvent(new Event('change')); };
+  const stop = () => { clearTimeout(t1); clearInterval(t2); };
+  $('steps').addEventListener('pointerdown', e => { const b = e.target.closest('.ar button'); if (!b || b.disabled) return;
+    e.preventDefault(); bump(b); t1 = setTimeout(() => t2 = setInterval(() => bump(b), 70), 380); });
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => $('steps').addEventListener(ev, stop));
+  $('steps').addEventListener('click', e => { if (e.target.closest('.ar button')) e.preventDefault(); });
+})();
+const curPose = () => JOINTS.map((_,i)=>+$('js'+i).value);
+async function capture(k){
+  const pose = curPose();
+  if (await writeRegs(poseAddr(k), pose)) {
+    log(`Step ${k+1} direkam: ${pose.join(', ')}`,'ok');
+    if (S && S.stepCount < k+1) writeReg(HR.count, k+1);
+  }
+}
+function addStep(){
+  const n = S ? S.stepCount : 0;
+  if (n >= MAXS) return log('Maksimal '+MAXS+' step','err');
+  capture(n);
+}
+async function resetBoxes(){
+  const ok = await post('/api/regs',{addr:54,values:[0]});
+  if (ok) log('Hitungan kotak di-reset ke 0','ok');
+  else log('Reset gagal: upload ulang sketch terbaru ke ESP32 dulu','err');
+}
+// hapus step di mana saja: step sesudahnya digeser naik satu, lalu jumlah step dikurangi
+let deleting = false;
+async function deleteStep(k){
+  if (!S || S.mode!==0) return log('Hapus step hanya di mode MANUAL','err');
+  const n = S.stepCount;
+  if (k >= n || deleting) return;
+  if (!confirm(`Hapus step ${k+1}? Step ${k+2 <= n ? (k+2)+'-'+n+' naik satu nomor' : 'lain tidak berubah'}.`)) return;
+  deleting = true;
+  try {
+    const val = (j,i) => +$(`p${j}_${i}`).value;
+    for (let j = k; j < n-1; j++){
+      const pose = JOINTS.map((_,i)=>val(j+1,i));
+      if (!await writeRegs(poseAddr(j), pose)) throw 0;
+      pose.forEach((v,i)=>$(`p${j}_${i}`).value = v);
+    }
+    if (!await writeRegs(HR.count, [n-1])) throw 0;
+    log('Step '+(k+1)+' dihapus','ok');
+  } catch(e){ log('Hapus step gagal, coba lagi','err'); }
+  deleting = false;
+}
+function dropStep(){ if (S && S.stepCount > 0){ writeReg(HR.count, S.stepCount-1); log('Step '+S.stepCount+' dihapus','ok'); } }
+function tryStep(k){
+  if (!S || S.mode!==0) return log('Coba step hanya di mode MANUAL','err');
+  const pose = JOINTS.map((_,i)=>+$(`p${k}_${i}`).value);
+  pose.forEach((v,i)=>{ $('js'+i).value=v; $('jv'+i).textContent=v; ARM.tgt[i]=v; });
+  writeRegs(HR.cmd, pose).then(ok=>ok&&log(`Menuju pose step ${k+1}`,'ok'));
+}
+
+// ===================== TABS =====================
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='tab-'+b.dataset.tab));
+});
+
+// ===================== POLLING STATUS =====================
+let polls = 0, prevMode = -1, online = null, prevFault = 0, prevBoxes = -1;
+async function poll(){
+  const t0 = performance.now();
+  try{
+    const j = await (await fetch('/api/state')).json();
+    setOnline(j.ok, j.error);
+    if (j.ok){
+      if (!('sensor' in j)){                      // versi OpenPLC: isi field yang tidak ada dengan nilai netral
+        if (!PLC) setPLC();
+        Object.assign(j, {sensor:0, convSpeed:0, irDelay:0, arrive:0, retryMax:0, phase:0, fault:0, boxes:0, ir:0, retryNow:0, maxSteps:7, ...j});
+      }
+      S = j; render(performance.now()-t0); }
+  }catch(e){ setOnline(false,'ESP32 tidak terjangkau'); }
+  setTimeout(poll, 250);
+}
+function setOnline(ok, err){
+  if (!ok) $('connTxt').textContent = err || 'Terputus';          // pesan error ikut diperbarui
+  if (ok === online) return; online = ok;
+  $('dot').className = 'dot '+(ok?'ok':'err');
+  $('linkbar').className = 'linkbar' + (ok ? '' : ' show err');
+  if (ok) $('connTxt').textContent = 'Terhubung';
+  log(ok?'Terhubung ke ESP32':(err||'Terputus'), ok?'ok':'err');
+}
+function render(lat){
+  const m = MODES[S.mode] || '?';
+  $('mode').className = 'chip '+m; $('mode').textContent = m;
+  if (S.mode !== prevMode){ if (prevMode!==-1) log('Mode -> '+m, S.mode===2?'err':'ok'); prevMode = S.mode; }
+  $('btnReset').style.display = S.mode===2 ? 'block' : 'none';
+  const manual = S.mode===0;
+  $('manNotice').style.display = manual ? 'none' : 'block';
+  JOINTS.forEach((_,i)=>{
+    const s = $('js'+i); s.disabled = !manual;
+    if (fresh(HR.cmd+i)) { s.value = S.cmd[i]; $('jv'+i).textContent = S.cmd[i]; }
+    $('ja'+i).textContent = 'aktual '+S.pos[i]+'°';
+    $('jm'+i).style.setProperty('--p', Math.max(0, Math.min(1, S.pos[i]/180)));
+  });
+  $('sSpeed').disabled = !manual; $('bDef').disabled = !manual; $('bSaveDef').disabled = !manual;
+  document.querySelectorAll('.jog button,#bSnap,#bAdd,#bDel,.modepick button,.stp .del').forEach(b=>b.disabled=!manual);
+  document.querySelectorAll('#convSeg button').forEach(b=>b.disabled=!manual);
+  if (fresh(HR.speed)){ $('sSpeed').value=S.speed; $('vSpeed').textContent=S.speed; }
+  if (fresh(HR.conv)) markSeg('convSeg', S.cmdConv);
+  if (fresh(HR.autoConv)) markSeg('autoConvSeg', S.autoConv);
+  const sens = !!S.sensor;
+  if (fresh(HR.convSpd)){ $('sCSpd').value=S.convSpeed; $('vCSpd').textContent=S.convSpeed; }
+  if (fresh(HR.sensor)) { $('fSensor').checked = sens; markMode(sens); }
+  if (fresh(HR.irDelay) && document.activeElement!==$('fIrDelay')) $('fIrDelay').value = S.irDelay;
+  if (fresh(HR.retry) && document.activeElement!==$('fRetry')) $('fRetry').value = S.retryMax;
+  if (fresh(HR.arrive) && document.activeElement!==$('fArrive')) $('fArrive').value = S.arrive;
+  $('sensorForm').style.display = sens ? 'grid' : 'none';
+  $('sensorHint').style.display = sens ? 'block' : 'none';
+  $('plainForm').style.display = sens ? 'none' : '';
+  $('sensorStat').style.display = sens ? 'grid' : 'none';
+  const phaseTxt = S.mode===1 ? (sens ? (PHASES[S.phase]||'-') : 'Step '+(S.step+1)+' / '+S.stepCount) : (S.fault ? 'Gagal' : (S.mode===2 ? 'E-STOP' : 'Siap'));
+  $('runTxt').textContent = S.mode===1 ? 'Berjalan' : (S.fault ? 'Gagal' : (S.mode===2 ? 'E-STOP' : 'Siap'));
+  $('runPill').className = 'pill' + (S.mode===1 ? ' on' : ((S.fault||S.mode===2) ? ' bad' : ''));
+  $('sPhase').textContent = phaseTxt;
+  $('sIr').textContent = S.ir ? 'Ada kotak' : 'Kosong'; $('irTile').classList.toggle('hit', !!S.ir);
+  $('sBoxes').textContent = S.boxes;
+  $('bRstBox').disabled = !S.boxes;
+  const fb = $('faultBox');
+  if (S.fault && S.mode!==2){ fb.style.display='block'; fb.textContent = FAULTS[S.fault] || ('Gagal, kode '+S.fault); } else fb.style.display='none';
+  if (S.fault !== prevFault){ if (S.fault) log('GAGAL: '+(FAULTS[S.fault]||S.fault),'err'); prevFault = S.fault; }
+  if (S.boxes !== prevBoxes){
+    if (S.boxes>prevBoxes && prevBoxes>=0){ log('Kotak ke-'+S.boxes+' dipindahkan','ok'); const b=$('sBoxes'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
+    prevBoxes = S.boxes; }
+  $('cConv').className = 'schip'+(S.conv?' run':''); $('cConvT').textContent = S.conv ? Math.abs(S.conv)+'%' : 'berhenti';
+  $('cIr').className = 'schip'+(S.ir?' hit':''); $('cIrT').textContent = S.ir ? 'ada kotak' : 'kosong';
+  $('cIr').style.display = sens ? '' : 'none'; $('cBox').style.display = sens ? '' : 'none'; $('cBoxT').textContent = S.boxes;
+  // program
+  if (fresh(HR.wait) && document.activeElement!==$('fWait')) $('fWait').value = S.stepWait;
+  if (fresh(HR.autoSpeed) && document.activeElement!==$('fSpeed')) $('fSpeed').value = S.autoSpeed;
+  $('fLoop').checked = S.loop;
+  $('bPlay').disabled = S.mode!==0 || S.stepCount<(sens?2:1);
+  $('bPlay').title = sens ? 'Mulai mode sensor IR' : 'Mulai program AUTO';
+  $('stepCnt').textContent = S.stepCount+' / '+MAXS;
+  $('stepEmpty').style.display = S.stepCount ? 'none' : 'block';
+  $('bAdd').disabled = !manual || S.stepCount>=MAXS; $('bDel').disabled = !manual || S.stepCount<1;
+  $('setSum').textContent = '\u00b7 jeda '+S.stepWait+' ms \u00b7 '+S.autoSpeed+' \u00b0/s';
+  for (let k=0;k<N_STEPS;k++){
+    const on = k < S.stepCount && k < MAXS, el = $('st'+k);
+    el.classList.toggle('hide', !on);
+    const act = S.mode===1 && S.step===k && (!sens || S.phase===5 || S.phase===6);
+    el.classList.toggle('run', act); el.classList.toggle('siaga', on && sens && k===0);
+    $('stS'+k).innerHTML = act ? '<span class="tag run">BERJALAN</span>' : (sens && k===0 ? '<span class="tag">SIAGA</span>' : 'Step '+(k+1));
+    JOINTS.forEach((_,i)=>{ const el=$(`p${k}_${i}`); if (document.activeElement!==el && fresh(poseAddr(k)+i) && S.poses[k]) el.value=S.poses[k][i]; });
+  }
+  // status
+  $('tMode').textContent=m; $('tStep').textContent=S.mode===1?(S.step+1)+' / '+S.stepCount:'-';
+  $('tCyc').textContent=S.cycles; $('tConv').textContent=dirName(S.conv)+(S.conv?' '+Math.abs(S.conv)+'%':'');
+  $('tIr').textContent = S.ir ? 'Ada kotak' : 'Kosong'; $('tPhase').textContent = phaseTxt; $('tBoxes').textContent = S.boxes; $('tLat').textContent=Math.round(lat)+' ms';
+  $('tPoll').textContent=++polls;
+  // data untuk 3D
+  ARM.cur = S.pos.slice();
+  const tgtStep = sens ? ((S.phase===5 || S.phase===6) ? S.step : 0) : S.step;
+  ARM.tgt = manual ? JOINTS.map((_,i)=>+$('js'+i).value) : (S.mode===1 ? S.poses[tgtStep] : S.pos);
+  ARM.conv = S.conv; ARM.ir = S.ir; ARM.phase = (S.mode===1 && S.sensor) ? S.phase : 0;
+  $('hud').innerHTML = JOINTS.map((j,i)=>`<div><span>${j.name}</span><b>${S.pos[i]}&deg;</b><i style="--p:${Math.max(0,Math.min(1,S.pos[i]/180))}"></i></div>`).join('');
+}
+window.setView = name => (window.__setView ? window.__setView(name) : null);
+poll();
+</script>
+
+<!-- ===================== MICRO-INTERACTION (tampilan saja, tidak menyentuh data sudut / register) ===================== -->
+<script>
+(() => {
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ripple di semua tombol
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button'); if (!b || b.disabled || RM || b.closest('.ar')) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.2, d = document.createElement('span');
+    d.className = 'rpl'; d.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s/2}px;top:${e.clientY - r.top - s/2}px`;
+    b.appendChild(d); setTimeout(() => d.remove(), 650);
+  });
+
+  // garis tab yang meluncur
+  const tabs = document.querySelector('.tabs'), ink = document.createElement('i');
+  ink.className = 'tabInk'; tabs.appendChild(ink);
+  const moveInk = () => { const b = tabs.querySelector('button.on'); if (!b) return;
+    ink.style.width = b.offsetWidth + 'px'; ink.style.transform = `translateX(${b.offsetLeft}px)`; };
+  tabs.addEventListener('click', () => requestAnimationFrame(moveInk));
+  new ResizeObserver(moveInk).observe(tabs); moveInk();
+
+  // isi warna slider sesuai nilainya (ikut berubah walau diisi dari polling)
+  const ranges = document.getElementsByTagName('input');
+  (function fill(){
+    for (const r of ranges) if (r.type === 'range') {
+      const f = ((+r.value - +r.min) / ((+r.max - +r.min) || 1)).toFixed(3);
+      if (r.dataset.f !== f) { r.dataset.f = f; r.style.setProperty('--fill', f); }
+    }
+    requestAnimationFrame(fill);
+  })();
+
+  // angka "pop" hanya saat nilainya benar-benar berubah
+  const watch = el => { if (!el) return; let prev = el.textContent;
+    new MutationObserver(() => { const t = el.textContent; if (t === prev) return; prev = t;
+      if (RM) return; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); })
+      .observe(el, { childList: true, characterData: true, subtree: true }); };
+  ['vSpeed','vCSpd','tMode','tStep','tCyc','tBoxes','tPhase','sPhase','stepCnt'].forEach(id => watch($(id)));
+  for (let i = 0; i < 4; i++) watch($('jv' + i));
+
+  // chip mode memantul saat mode berganti
+  const chip = $('mode'); let prevMode = chip.textContent;
+  new MutationObserver(() => { if (chip.textContent === prevMode) return; prevMode = chip.textContent;
+    chip.classList.remove('swap'); void chip.offsetWidth; chip.classList.add('swap'); }).observe(chip, { childList: true });
+
+  // toast: pesan log penting juga muncul singkat di layar
+  const box = document.createElement('div'); box.className = 'toasts'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box);
+  function toast(msg, cls){
+    const t = document.createElement('div'); t.className = 'toast ' + cls; t.innerHTML = '<i></i>'; t.append(msg);
+    box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, cls === 'err' ? 3800 : 2200);
+  }
+  const baseLog = window.log;
+  window.log = (msg, cls = '') => { baseLog(msg, cls); if (cls) toast(msg, cls); };
+
+  // tombol tampilan aktif ditandai
+  document.querySelectorAll('.views button:not(#vsetBtn)').forEach(b => b.addEventListener('click', () =>
+    document.querySelectorAll('.views button:not(#vsetBtn)').forEach(x => x.classList.toggle('on', x === b))));
+
+  // step yang baru direkam berkedip
+  const baseCapture = window.capture;
+  window.capture = async k => { await baseCapture(k); const el = $('st' + k);
+    if (el){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } };
+})();
+</script>
+
+<!-- ===================== 3D (three.js, file lokal di folder vendor) ===================== -->
+<script>
+// tampilkan pesan kalau 3D gagal dimuat (mis. WebGL mati di browser)
+function show3dError(msg){ const v=document.getElementById('view'); if(!v) return;
+  v.innerHTML='<div class="loading">3D gagal dimuat: '+String(msg).replace(/[<>&]/g,'')+'</div>'; }
+addEventListener('error', e => { if (e.filename && (e.filename.includes('vendor') || e.filename.endsWith('/'))) show3dError(e.message); });
+addEventListener('unhandledrejection', e => show3dError(e.reason));
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/OrbitControls.js';
+import { RoomEnvironment } from '/vendor/RoomEnvironment.js';
+
+const host = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+host.appendChild(renderer.domElement);
+document.getElementById('loading').remove();
+
+const scene = new THREE.Scene();
+scene.fog = null;   // tanpa efek gelap karena jarak
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+camera.position.set(31, 25, 34);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 6.5, -2);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 6;
+controls.maxDistance = 220;
+controls.maxPolarAngle = Math.PI * 0.49;
+const CKEY = 'armplc-cam-v1';
+const BUILTIN_CAM = { p: [-18, 24, 54], t: [0, 10.5, 0] };
+function savedCam() { try { const c = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (c && c.p && c.t) return c; } catch (e) {} return null; }
+function saveCam() { try { localStorage.setItem(CKEY, JSON.stringify({ p: camera.position.toArray().map(v => +v.toFixed(2)), t: controls.target.toArray().map(v => +v.toFixed(2)) })); } catch (e) {} }
+{ const c = savedCam() || BUILTIN_CAM; camera.position.set(...c.p); controls.target.set(...c.t); }
+controls.addEventListener('end', saveCam);          // tampilan kamera terakhir diingat otomatis
+
+// ---------- cahaya ----------
+scene.add(new THREE.HemisphereLight(0xd7f3f8, 0x0a1214, 0.45));
+const key = new THREE.DirectionalLight(0xffffff, 2.4);
+key.position.set(22, 40, 18);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
+key.shadow.bias = -0.0004;
+key.shadow.radius = 4;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x67e8f9, 1.0);
+rim.position.set(-26, 18, -24);
+scene.add(rim);
+const fill = new THREE.PointLight(0x7dd3fc, 26, 80, 2);
+fill.position.set(-18, 10, 20);
+scene.add(fill);
+
+// ---------- material ----------
+const M = {
+  amber:   new THREE.MeshPhysicalMaterial({ color: 0x22d3ee, metalness: 0.25, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.18 }),
+  enamel:  new THREE.MeshPhysicalMaterial({ color: 0xeef1f5, metalness: 0.05, roughness: 0.28, clearcoat: 1.0, clearcoatRoughness: 0.12 }),
+  graphite:new THREE.MeshStandardMaterial({ color: 0x272d37, metalness: 0.85, roughness: 0.32 }),
+  steel:   new THREE.MeshStandardMaterial({ color: 0xb9c2cf, metalness: 1.0, roughness: 0.22 }),
+  rubber:  new THREE.MeshStandardMaterial({ color: 0x15181d, metalness: 0.0, roughness: 0.85 }),
+  glow:    new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.7, roughness: 0.4 }),
+  ghost:   new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, roughness: 0.5, emissive: 0x9fb4bd, emissiveIntensity: 0.3 }),
+};
+
+// kotak sudut membulat (extrude + bevel), panjang di sumbu X mulai dari x0
+function rbox(len, h, d, r, x0 = 0) {
+  const s = new THREE.Shape(), w = len, hh = h;
+  const R = Math.min(r, w / 2, hh / 2);
+  s.moveTo(R, 0); s.lineTo(w - R, 0); s.quadraticCurveTo(w, 0, w, R); s.lineTo(w, hh - R);
+  s.quadraticCurveTo(w, hh, w - R, hh); s.lineTo(R, hh); s.quadraticCurveTo(0, hh, 0, hh - R);
+  s.lineTo(0, R); s.quadraticCurveTo(0, 0, R, 0);
+  const bev = Math.min(0.35, d / 4);
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * bev, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 10 });
+  g.translate(x0, -hh / 2, -(d - 2 * bev) / 2);
+  g.computeVertexNormals();
+  return g;
+}
+const cyl = (r1, r2, h, seg = 48) => new THREE.CylinderGeometry(r1, r2, h, seg);
+function mesh(geo, mat, parent, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = shadow; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+// silinder melintang (sumbu Z) untuk sendi
+function axle(r, len, mat, parent) {
+  const m = mesh(cyl(r, r, len), mat, parent);
+  m.rotation.x = Math.PI / 2;
+  return m;
+}
+
+// ---------- lantai ----------
+const floor = new THREE.Mesh(new THREE.CircleGeometry(140, 96), new THREE.MeshStandardMaterial({ color: 0x0b0e10, roughness: 0.9, metalness: 0.1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const grid = new THREE.GridHelper(80, 40, 0x1f3037, 0x141b1f);
+grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.01; scene.add(grid);
+const ring = new THREE.Mesh(new THREE.RingGeometry(6.2, 6.45, 96), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.4 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; scene.add(ring);
+
+// ---------- robot arm ----------
+function buildArm(ghost, L1 = 9, L2 = 8) {
+  const P = ghost ? { a: M.ghost, e: M.ghost, g: M.ghost, s: M.ghost, r: M.ghost, glow: M.ghost }
+                  : { a: M.amber, e: M.enamel, g: M.graphite, s: M.steel, r: M.rubber, glow: M.glow };
+  const add = (geo, mat, parent) => ghost ? (parent.add(new THREE.Mesh(geo, mat)), parent.children.at(-1)) : mesh(geo, mat, parent);
+  const root = new THREE.Group();
+  if (!ghost) {
+    add(cyl(5.2, 5.8, 0.9, 64), P.g, root).position.y = 0.45;              // pelat dasar
+    add(cyl(4.6, 5.0, 1.4, 64), P.e, root).position.y = 1.6;               // rumah base
+    const lip = add(new THREE.TorusGeometry(4.75, 0.12, 12, 96), P.glow, root);
+    lip.rotation.x = Math.PI / 2; lip.position.y = 2.35;
+    for (let i = 0; i < 8; i++) {                                           // baut
+      const b = add(cyl(0.22, 0.22, 0.3, 12), P.s, root);
+      const a = i / 8 * Math.PI * 2; b.position.set(Math.cos(a) * 5.0, 1.0, Math.sin(a) * 5.0);
+    }
+  }
+  const yaw = new THREE.Group(); yaw.position.y = 2.4; root.add(yaw);
+  add(cyl(3.8, 4.1, 1.6, 64), P.a, yaw).position.y = 0.8;                 // turntable (servo base di bawahnya)
+  // tiang tinggi: poros shoulder berada jauh di atas base, seperti robot aslinya
+  const SHY = 10.6;
+  for (const z of [-1.75, 1.75]) {
+    const plate = add(rbox(SHY + 0.4, 3.4, 0.7, 1.1, 0), P.e, yaw);
+    plate.rotation.z = Math.PI / 2; plate.position.set(0, 1.6, z);
+  }
+  if (!ghost) {                                                           // palang penguat antar pelat
+    for (const y of [4.2, 7.4]) { const t = add(cyl(0.3, 0.3, 3.5, 16), P.g, yaw); t.rotation.x = Math.PI / 2; t.position.set(-1.0, y, 0); }
+  }
+  const sh = new THREE.Group(); sh.position.y = SHY; yaw.add(sh);
+  axle(1.35, 4.4, P.g, sh);
+  for (const z of [-2.25, 2.25]) { const c = axle(0.75, 0.25, P.s, sh); c.position.z = z; }
+  if (!ghost) for (const z of [-3.0, 3.0]) {                              // servo shoulder di sisi tiang
+    add(new THREE.BoxGeometry(2.6, 2.2, 1.0), P.g, sh).position.set(-0.7, 0, z);
+    const horn = axle(0.55, 0.2, P.a, sh); horn.position.z = z * 1.17;
+  }
+  // lengan atas
+  add(rbox(L1 + 1.2, 2.2, 2.6, 1.1, -0.8), P.a, sh);
+  if (!ghost) { const st = add(rbox(L1 * 0.66, 0.35, 2.7, 0.17, L1 * 0.18), P.g, sh); st.position.y = 0.6; }
+  const el = new THREE.Group(); el.position.x = L1; sh.add(el);
+  axle(1.1, 3.4, P.g, el);
+  for (const z of [-1.75, 1.75]) { const c = axle(0.6, 0.22, P.s, el); c.position.z = z; }
+  if (!ghost) {                                                           // servo elbow
+    add(new THREE.BoxGeometry(2.2, 1.8, 0.9), P.g, el).position.set(-0.6, 0, 2.5);
+    add(new THREE.BoxGeometry(2.2, 1.8, 0.9), P.g, el).position.set(-0.6, 0, -2.5);
+  }
+  // lengan bawah
+  add(rbox(L2 + 0.6, 1.7, 2.0, 0.85, -0.6), P.e, el);
+  if (!ghost) { const st = add(rbox(L2 * 0.6, 0.3, 2.1, 0.15, L2 * 0.18), P.a, el); st.position.y = -0.55; }
+  const wr = new THREE.Group(); wr.position.x = L2; el.add(wr);
+  const wcyl = add(cyl(0.95, 0.95, 1.4, 32), P.g, wr); wcyl.rotation.z = Math.PI / 2; wcyl.position.x = 0.5;
+  const palm = add(rbox(1.2, 2.2, 3.4, 0.4, 1.1), P.a, wr);
+  if (!ghost) add(new THREE.BoxGeometry(1.8, 1.0, 1.5), P.g, wr).position.set(1.5, 1.6, 0);   // servo gripper
+  const fingers = [];
+  for (const side of [-1, 1]) {
+    const f = new THREE.Group(); wr.add(f);
+    add(rbox(3.0, 0.9, 0.5, 0.25, 2.2), P.e, f);
+    const pad = add(rbox(1.8, 0.95, 0.18, 0.09, 3.2), P.r, f); pad.position.z = -side * 0.3;
+    f.userData.side = side; fingers.push(f);
+  }
+  return { root, yaw, sh, el, wr, fingers };
+}
+// ---------- pengaturan tampilan (disimpan di browser) ----------
+const VKEY = 'armplc-view-v1';
+const DEFAULT = {
+  // tiap sendi: sudut3D = (balik ? -1 : 1) * (servo - 90) * skala + sudut3D_saat_servo_90
+  joints: [
+    { inv: false, scale: 1.0,  off: -15 },    // Base     : putar (base default 105 = lurus menghadap depan robot)
+    { inv: true,  scale: 1.0,  off: 30 },     // Shoulder : 0 = mendongak ke belakang (~120), naik = condong ke depan; default 30 = tegak
+    { inv: false, scale: 1.0,  off: -60 },    // Elbow    : 0 = menekuk ke bawah (~60 di bawah mendatar), 180 = mendongak ke belakang; default 60 = mendatar
+    { inv: true,  scale: 1.0,  off: 0 },      // Gripper  : 0 = terbuka lebar, 180 = menutup
+  ],
+  robotYaw: 0, L1: 9, L2: 8,
+  convShow: true, convX: 14, convZ: 0, convRot: 90,   // conveyor di sisi kanan robot; lengan menghadapnya saat base di 90
+  ghost: true, trail: false,
+};
+let CFG = structuredClone(DEFAULT);
+try { const s = JSON.parse(localStorage.getItem(VKEY) || 'null'); if (s) CFG = Object.assign(CFG, s); } catch (e) {}
+const saveCfg = () => { try { localStorage.setItem(VKEY, JSON.stringify(CFG)); } catch (e) {} };
+
+let arm, ghost;
+function disposeArm(a) { a.root.traverse(o => o.geometry && o.geometry.dispose()); scene.remove(a.root); }
+function rebuildArm() {
+  if (arm) { disposeArm(arm); disposeArm(ghost); }
+  arm = buildArm(false, CFG.L1, CFG.L2); ghost = buildArm(true, CFG.L1, CFG.L2);
+  scene.add(arm.root); scene.add(ghost.root);
+  applyLayout();
+}
+
+// ---------- conveyor ----------
+function stripeTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#16191f'; g.fillRect(0, 0, 256, 64);
+  g.strokeStyle = '#2b313b'; g.lineWidth = 10;
+  for (let x = -64; x < 320; x += 32) { g.beginPath(); g.moveTo(x + 24, 64); g.lineTo(x, 32); g.lineTo(x + 24, 0); g.stroke(); }   // panah menunjuk ke kiri (arah jalan belt, menuju sensor IR)
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 1); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const conv = new THREE.Group(); scene.add(conv);
+const beltTex = stripeTexture();
+const belt = mesh(new THREE.BoxGeometry(28, 0.3, 5.2), new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.8 }), conv);
+belt.position.y = 4.15;
+for (const z of [-2.95, 2.95]) {                                             // rangka samping
+  const rail = mesh(rbox(29.4, 1.3, 0.6, 0.4, -14.7), M.graphite, conv); rail.position.set(0, 3.9, z);
+  const strip = mesh(new THREE.BoxGeometry(29.4, 0.12, 0.62), M.glow, conv, false); strip.position.set(0, 4.62, z);
+}
+const rollers = [];
+for (const x of [-14, 14]) { const r = mesh(cyl(0.65, 0.65, 5.4, 32), M.steel, conv); r.rotation.x = Math.PI / 2; r.position.set(x, 4.0, 0); rollers.push(r); }
+for (const x of [-12, 12]) for (const z of [-2.6, 2.6]) { const l = mesh(rbox(3.6, 0.8, 0.8, 0.3, 0), M.graphite, conv); l.rotation.z = Math.PI / 2; l.position.set(x, 0, z); }
+const motor = mesh(cyl(1.0, 1.0, 2.4, 32), M.amber, conv); motor.rotation.x = Math.PI / 2; motor.position.set(14, 4.0, 4.4);
+// satu kardus di atas belt: berjalan ke ujung sensor, dicapit gripper, lalu dipindah ke ujung lain
+const SE = -1;                                   // ujung sensor IR di conveyor (-1 = kiri dilihat dari depan, 1 = kanan)
+const BOX_Y = 5.4, STOP_X = SE * 10.0, END_X = -SE * 11.5;
+const box = mesh(rbox(2.6, 2.2, 2.6, 0.3, -1.3), new THREE.MeshStandardMaterial({ color: 0xd5dce0, roughness: 0.55, metalness: 0.05 }), conv);
+box.position.set(-SE * 4, BOX_Y, 0);
+
+// sensor IR di ujung conveyor (LED menyala saat kotak terdeteksi)
+M.led = new THREE.MeshStandardMaterial({ color: 0x5a5f66, emissive: 0x000000, roughness: 0.3 });
+const post = mesh(new THREE.BoxGeometry(0.8, 3.2, 0.8), M.graphite, conv); post.position.set(SE * 11, 5.1, 3.6);
+const eye = mesh(new THREE.BoxGeometry(0.9, 0.7, 1.2), M.enamel, conv); eye.position.set(SE * 11, 6.3, 3.1);
+const led = mesh(new THREE.SphereGeometry(0.28, 16, 12), M.led, conv, false); led.position.set(SE * 11, 6.85, 3.1);
+
+// ---------- animasi ----------
+const rad = THREE.MathUtils.degToRad;
+const shown = ARM.cur.slice(), shownT = ARM.tgt.slice();
+const jv = (i, a) => { const j = CFG.joints[i]; return (j.inv ? -1 : 1) * (a - 90) * j.scale + j.off; };
+function pose(a, ang) {
+  a.yaw.rotation.y = -rad(jv(0, ang[0]));
+  a.sh.rotation.z = rad(jv(1, ang[1]));
+  a.el.rotation.z = rad(jv(2, ang[2]));
+  const open = THREE.MathUtils.clamp((jv(3, ang[3]) + 90) / 180, 0, 1);
+  a.fingers.forEach(f => f.position.z = f.userData.side * (0.35 + open * 1.15));
+}
+function applyLayout() {
+  for (const a of [arm, ghost]) if (a) a.root.rotation.y = rad(CFG.robotYaw);
+  conv.visible = CFG.convShow;
+  conv.position.set(CFG.convX, 0, CFG.convZ);
+  conv.rotation.y = rad(CFG.convRot);
+}
+rebuildArm();
+
+// ---------- jejak ujung gripper ----------
+const TRAIL_MAX = 600;
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+trailGeo.setDrawRange(0, 0);
+const trailLine = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.85 }));
+scene.add(trailLine);
+let trailN = 0; const lastTip = new THREE.Vector3(1e9, 0, 0), tip = new THREE.Vector3();
+function clearTrail() { trailN = 0; trailGeo.setDrawRange(0, 0); lastTip.set(1e9, 0, 0); }
+function updateTrail() {
+  trailLine.visible = CFG.trail;
+  if (!CFG.trail) return;
+  arm.wr.updateWorldMatrix(true, false);
+  tip.set(4.6, 0, 0).applyMatrix4(arm.wr.matrixWorld);
+  if (tip.distanceTo(lastTip) < 0.15) return;
+  lastTip.copy(tip);
+  const pos = trailGeo.attributes.position;
+  if (trailN >= TRAIL_MAX) { pos.array.copyWithin(0, 3); trailN = TRAIL_MAX - 1; }
+  pos.setXYZ(trailN++, tip.x, tip.y, tip.z);
+  pos.needsUpdate = true; trailGeo.setDrawRange(0, trailN);
+}
+
+// ---------- panel Atur ----------
+const NAMES = ['Base', 'Shoulder', 'Elbow', 'Gripper'];
+const OFFLBL = ['Sudut di 90&deg;', 'Sudut di 90&deg;', 'Sudut di 90&deg;', 'Bukaan di 90&deg;'];
+const panel = document.getElementById('vset');
+function slider(label, key, min, max, step, val, unit = '') {
+  return `<div class="sl"><span>${label}</span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><b id="v-${key.replace(/\./g, '-')}">${val}${unit}</b></div>`;
+}
+function buildPanel() {
+  panel.innerHTML = `
+    <h3>Penyesuaian 3D</h3>
+    <p>Samakan tampilan 3D dengan robot asli. Tekan <b>Default</b> di panel kontrol: pose itu harus tampak shoulder tegak, elbow ke depan, base menghadap conveyor. Kalau belum, tekan <b>Kalibrasi dari pose default</b> di bawah. Pengaturan tersimpan otomatis di browser ini.</p>
+    <h4>Sendi</h4>
+    ${CFG.joints.map((j, i) => `
+      <div class="jt"><div class="hd">${NAMES[i]}<label class="ck"><input type="checkbox" data-k="joints.${i}.inv" ${j.inv ? 'checked' : ''}> Balik arah</label></div>
+        ${slider(OFFLBL[i], `joints.${i}.off`, -180, 180, 0.5, j.off, '&deg;')}
+        ${slider('Skala gerak', `joints.${i}.scale`, 0.1, 2, 0.05, j.scale, '&times;')}
+      </div>`).join('')}
+    <h4>Model robot</h4>
+    ${slider('Putar robot', 'robotYaw', -180, 180, 1, CFG.robotYaw, '&deg;')}
+    ${slider('Lengan atas', 'L1', 5, 16, 0.5, CFG.L1)}
+    ${slider('Lengan bawah', 'L2', 4, 14, 0.5, CFG.L2)}
+    <h4>Conveyor</h4>
+    <label class="ck"><input type="checkbox" data-k="convShow" ${CFG.convShow ? 'checked' : ''}> Tampilkan conveyor</label>
+    ${slider('Posisi X', 'convX', -30, 30, 0.5, CFG.convX)}
+    ${slider('Posisi Z', 'convZ', -30, 30, 0.5, CFG.convZ)}
+    ${slider('Putar', 'convRot', -180, 180, 5, CFG.convRot, '&deg;')}
+    <h4>Tampilan</h4>
+    <p>Sudut kamera yang terakhir kamu atur diingat otomatis.</p>
+    <label class="ck"><input type="checkbox" data-k="ghost" ${CFG.ghost ? 'checked' : ''}> Tampilkan pose target (biru)</label>
+    <label class="ck"><input type="checkbox" data-k="trail" ${CFG.trail ? 'checked' : ''}> Jejak gerak ujung gripper</label>
+    <div class="btns">
+      <button data-act="clearTrail">Hapus jejak</button>
+      <button data-act="calib">Kalibrasi dari pose default</button>
+      <button data-act="resetCam">Reset kamera</button>
+      <button data-act="resetJoints">Reset sendi</button>
+      <button data-act="resetAll">Reset semua</button>
+      <button data-act="copy">Salin pengaturan</button>
+      <button data-act="paste">Tempel pengaturan</button>
+    </div>`;
+  panel.querySelectorAll('[data-k]').forEach(el => {
+    const path = el.dataset.k.split('.');
+    const set = v => { let o = CFG; for (let i = 0; i < path.length - 1; i++) o = o[path[i]]; o[path.at(-1)] = v; };
+    el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+      const v = el.type === 'checkbox' ? el.checked : +el.value;
+      set(v);
+      const out = document.getElementById('v-' + el.dataset.k.replace(/\./g, '-'));
+      if (out) out.innerHTML = v + (out.innerHTML.match(/[^\d.\-].*$/)?.[0] ?? '');
+      if (path[0] === 'L1' || path[0] === 'L2') { rebuildArm(); clearTrail(); }
+      else applyLayout();
+      if (path[0] === 'joints' || path[0] === 'robotYaw') clearTrail();
+      saveCfg();
+    });
+  });
+  panel.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const act = b.dataset.act;
+    if (act === 'clearTrail') clearTrail();
+    if (act === 'calib') { calibrateToDefault(); return; }
+    if (act === 'resetCam') { try { localStorage.removeItem(CKEY); } catch (e) {} window.__setView('iso'); }
+    if (act === 'resetJoints') CFG.joints = structuredClone(DEFAULT.joints);
+    if (act === 'resetAll') CFG = structuredClone(DEFAULT);
+    if (act === 'copy') { try { await navigator.clipboard.writeText(JSON.stringify(CFG)); b.textContent = 'Tersalin!'; } catch (e) { prompt('Salin teks ini:', JSON.stringify(CFG)); } return; }
+    if (act === 'paste') {
+      const t = prompt('Tempel pengaturan (JSON):'); if (!t) return;
+      try { CFG = Object.assign(structuredClone(DEFAULT), JSON.parse(t)); } catch (e) { alert('Format pengaturan tidak valid'); return; }
+    }
+    if (act === 'resetJoints' || act === 'resetAll') calibrateToDefault();
+    else if (act === 'paste') { saveCfg(); rebuildArm(); clearTrail(); buildPanel(); }
+  });
+}
+// Kalibrasi: sudut default (tombol Default) ditampilkan sebagai shoulder tegak ke atas, elbow ke depan,
+// base menghadap conveyor. Arah dan skala tiap sendi tetap; yang disesuaikan hanya offset dan arah robot.
+function calibrateToDefault() {
+  const d = getDefPose(), J = CFG.joints, sg = j => (j.inv ? -1 : 1);
+  const wrap = x => +(((x + 540) % 360) - 180).toFixed(1);
+  J[0].off = wrap(-sg(J[0]) * (d[0] - 90) * J[0].scale);
+  J[1].off = wrap(90 - sg(J[1]) * (d[1] - 90) * J[1].scale);
+  J[2].off = wrap(-90 - sg(J[2]) * (d[2] - 90) * J[2].scale);
+  if (CFG.convShow) CFG.robotYaw = Math.round(Math.atan2(-CFG.convZ, CFG.convX) * 180 / Math.PI);   // lengan lurus ke arah tengah conveyor
+  saveCfg(); rebuildArm(); clearTrail(); buildPanel();
+}
+buildPanel();
+try {
+  if (!localStorage.getItem('armplc-calib-v4')) {
+    // arah putar sendi disamakan dengan robot asli (shoulder, elbow, gripper)
+    for (const i of [1, 2, 3]) { CFG.joints[i].inv = DEFAULT.joints[i].inv; CFG.joints[i].scale = DEFAULT.joints[i].scale; }
+    calibrateToDefault(); localStorage.setItem('armplc-calib-v4', '1');
+  }
+} catch (e) {}
+window.toggleSet = () => {
+  panel.classList.toggle('show');
+  document.getElementById('vsetBtn').classList.toggle('on', panel.classList.contains('show'));
+};
+const VIEWS = { iso: [31, 25, 34], front: [0, 12, 48], side: [48, 12, 0], top: [0.01, 58, 6] };
+let camGoal = null, tgtGoal = null;
+window.__setView = n => {
+  if (n === 'iso') { camGoal = new THREE.Vector3(...BUILTIN_CAM.p); tgtGoal = new THREE.Vector3(...BUILTIN_CAM.t); }
+  else { camGoal = new THREE.Vector3(...VIEWS[n]); tgtGoal = new THREE.Vector3(...BUILTIN_CAM.t); }
+};
+window.zoomView = dir => {
+  const base = camGoal ? camGoal.clone() : camera.position.clone();
+  const tg = tgtGoal ? tgtGoal.clone() : controls.target.clone();
+  const v = base.sub(tg), f = dir > 0 ? 0.8 : 1.25;
+  const len = THREE.MathUtils.clamp(v.length() * f, controls.minDistance, controls.maxDistance);
+  camGoal = tg.clone().add(v.setLength(len));
+};
+// ---------- kardus: ikut conveyor, dicapit gripper, dipindah ----------
+const BOX = { held: false, drop: false, dropX: 0 };
+const tipW = new THREE.Vector3(), boxW = new THREE.Vector3();
+const XLO = Math.min(STOP_X, END_X), XHI = Math.max(STOP_X, END_X);
+function updateBox(dt) {
+  arm.wr.updateWorldMatrix(true, false);
+  tipW.set(3.9, -0.3, 0).applyMatrix4(arm.wr.matrixWorld);          // titik di antara jari gripper
+  const open = THREE.MathUtils.clamp((jv(3, shown[3]) + 90) / 180, 0, 1);
+  if (!BOX.held) {
+    box.getWorldPosition(boxW);
+    const atSensor = Math.abs(box.position.x - STOP_X) < 1.5;
+    if (open < 0.3 && (boxW.distanceTo(tipW) < 5 || (ARM.phase === 5 && atSensor))) {
+      BOX.held = true; BOX.drop = false; scene.attach(box);          // dicapit: kardus ikut gripper
+    }
+  } else if (open > 0.38) {
+    BOX.held = false; BOX.drop = true; conv.attach(box);             // dilepas: jatuh ke belt
+    BOX.dropX = ARM.phase ? END_X : THREE.MathUtils.clamp(box.position.x, XLO, XHI);   // otomatis: selalu ke ujung lain
+  }
+  const k = Math.min(1, dt * 10), p = box.position;
+  if (BOX.held) { p.lerp(tipW, k); return; }
+  if (BOX.drop) {
+    const tx = BOX.dropX;
+    p.x += (tx - p.x) * k; p.z += (0 - p.z) * k; p.y += (BOX_Y - p.y) * k;
+    box.rotation.set(0, 0, 0);
+    if (Math.abs(p.y - BOX_Y) < 0.05 && Math.abs(p.z) < 0.05) { p.set(tx, BOX_Y, 0); BOX.drop = false; }
+    return;
+  }
+  if (ARM.noIR) { const d = Math.sign(ARM.conv); if (d){ p.x += SE * d * dt * 4.5; if (p.x < -13) p.x = 13; if (p.x > 13) p.x = -13; } return; }   // versi PLC: kardus berputar terus
+  if (ARM.ir) { p.x += (STOP_X - p.x) * Math.min(1, dt * 4); return; }   // sensor asli melihat kotak: kardus di depan sensor
+  const dir = Math.sign(ARM.conv);                                    // ikut belt, berhenti di depan sensor
+  if (dir) p.x = THREE.MathUtils.clamp(p.x + SE * dir * dt * 4.5, XLO, XHI);
+}
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = camera.aspect < 1.25 ? Math.min(70, 38 + (1.25 - camera.aspect) * 100) : 38;   // layar sempit: sudut pandang lebih lebar supaya robot dan conveyor muat
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host); resize();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  for (let i = 0; i < 4; i++) {
+    shown[i] += (ARM.cur[i] - shown[i]) * Math.min(1, dt * 10);
+    shownT[i] += ((ARM.tgt[i] ?? shownT[i]) - shownT[i]) * Math.min(1, dt * 14);
+  }
+  pose(arm, shown); pose(ghost, shownT);
+  const near = shown.every((v, i) => Math.abs(v - shownT[i]) < 1.5);
+  ghost.root.visible = CFG.ghost && !near;
+  updateTrail();
+  post.visible = eye.visible = led.visible = !ARM.noIR;
+  M.led.emissive.setHex(ARM.ir ? 0xff4d00 : 0x000000); M.led.emissiveIntensity = ARM.ir ? 2.2 : 0;
+  const dir = Math.sign(ARM.conv);
+  beltTex.offset.x -= SE * dir * dt * 0.9;
+  rollers.forEach(r => r.rotation.y -= SE * dir * dt * 6);   // permukaan atas roller searah belt
+  updateBox(dt);
+  ring.material.opacity = 0.28 + 0.14 * Math.sin(clock.elapsedTime * 1.6);
+  if (camGoal) { camera.position.lerp(camGoal, 0.08); if (camera.position.distanceTo(camGoal) < 0.2) { camGoal = null; saveCam(); } }
+  if (tgtGoal) { controls.target.lerp(tgtGoal, 0.08); if (controls.target.distanceTo(tgtGoal) < 0.05) tgtGoal = null; }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
